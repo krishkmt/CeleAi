@@ -32,7 +32,7 @@ import {
   getSpeechLangCode,
   processImageFile,
 } from "./utils/mediaAndSpeech";
-import { streamGeminiRest } from "./utils/geminiRest";
+import { askGemini } from "./utils/geminiRest";
 import {
   buildChatTitle,
   createId,
@@ -406,29 +406,15 @@ export default function App() {
       }, CLIENT_TIMEOUT_MS);
 
       try {
-        const accumulated = await streamGeminiRest({
+        const answerText = await askGemini({
           prompt,
           history: historyForApi,
           language: targetLanguage,
           image: imagePayload ?? null,
           signal: controller.signal,
-          onChunk: (snapshot) => {
-            setChats((prev) =>
-              prev.map((c) => {
-                if (c.id !== targetChatId) return c;
-                return {
-                  ...c,
-                  updatedAt: Date.now(),
-                  messages: c.messages.map((m) =>
-                    m.id === assistantMessageId ? { ...m, text: snapshot } : m
-                  ),
-                };
-              })
-            );
-          },
         });
 
-        if (!accumulated.trim()) {
+        if (!answerText.trim()) {
           setChats((prev) =>
             prev.map((c) => {
               if (c.id !== targetChatId) return c;
@@ -446,8 +432,22 @@ export default function App() {
               };
             })
           );
-        } else if (autoVoice) {
-          speakMessage(assistantMessageId, accumulated, targetLanguage);
+        } else {
+          setChats((prev) =>
+            prev.map((c) => {
+              if (c.id !== targetChatId) return c;
+              return {
+                ...c,
+                updatedAt: Date.now(),
+                messages: c.messages.map((m) =>
+                  m.id === assistantMessageId ? { ...m, text: answerText } : m
+                ),
+              };
+            })
+          );
+          if (autoVoice) {
+            speakMessage(assistantMessageId, answerText, targetLanguage);
+          }
         }
       } catch (err) {
         if (err instanceof DOMException && err.name === "AbortError" && !timedOut) {

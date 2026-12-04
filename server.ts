@@ -5,13 +5,12 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import { GoogleGenAI } from "@google/genai";
-import type { Content, GenerateContentResponse } from "@google/genai";
+import type { Content } from "@google/genai";
 import {
   MODEL_CANDIDATES,
   STREAM_TIMEOUT_MS,
   buildContents,
   buildSystemInstruction,
-  formatGeminiError,
   getDefaultImagePrompt,
   normalizeLanguage,
 } from "./src/shared/celeaiPrompt.ts";
@@ -31,13 +30,19 @@ interface ChatRequestBody {
   image?: SharedImageAttachment | null;
 }
 
-function getGeminiClient(): GoogleGenAI {
-  const apiKey =
+function getServerApiKey(): string {
+  return (
     process.env.GEMINI_API_KEY ||
     process.env.VITE_GEMINI_API_KEY ||
-    process.env.API_KEY;
+    process.env.API_KEY ||
+    ""
+  ).trim();
+}
+
+function getGeminiClient(): GoogleGenAI {
+  const apiKey = getServerApiKey();
   if (!apiKey) {
-    throw new Error("MISSING_API_KEY");
+    throw new Error("API Key missing in Environment Variables");
   }
   return new GoogleGenAI({
     apiKey,
@@ -49,11 +54,35 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
-async function createStreamWithTimeout(
+function extractExactErrorMessage(err: unknown): { status: number; message: string } {
+  const raw = err instanceof Error ? err.message : String(err);
+  let cleanMessage = raw || "Unknown error from Gemini API.";
+  let status = 500;
+
+  try {
+    const parsed = JSON.parse(raw) as {
+      error?: { code?: number; message?: string; status?: string };
+    };
+    if (parsed?.error?.message) {
+      status = typeof parsed.error.code === "number" ? parsed.error.code : 500;
+      const statusTag = parsed.error.status ? ` (${parsed.error.status})` : "";
+      cleanMessage = `HTTP ${status}${statusTag}: ${parsed.error.message}`;
+      return { status, message: cleanMessage };
+    }
+  } catch {
+    // Not raw JSON, continue
+  }
+
+  const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(raw);
+  status = statusMatch ? Number(statusMatch[1]) : 500;
+  return { status, message: cleanMessage };
+}
+
+async function generateWithTimeout(
   ai: GoogleGenAI,
   contents: Content[],
   language: SharedAppLanguage
-) {
+): Promise<string> {
   let lastError: unknown;
 
   for (let i = 0; i < MODEL_CANDIDATES.length; i++) {
@@ -62,10 +91,13 @@ async function createStreamWithTimeout(
 
     try {
       const timeoutPromise = new Promise<never>((_, reject) => {
-        timerId = setTimeout(() => reject(new Error("UPSTREAM_TIMEOUT")), STREAM_TIMEOUT_MS);
+        timerId = setTimeout(
+          () => reject(new Error("Gemini request timed out after 45 seconds.")),
+          STREAM_TIMEOUT_MS
+        );
       });
 
-      const callPromise = ai.models.generateContentStream({
+      const callPromise = ai.models.generateContent({
         model,
         contents,
         config: {
@@ -73,7 +105,12 @@ async function createStreamWithTimeout(
         },
       });
 
-      return await Promise.race([callPromise, timeoutPromise]);
+      const response = await Promise.race([callPromise, timeoutPromise]);
+      const text = response.text ?? "";
+      if (!text.trim()) {
+        throw new Error("Gemini returned an empty response.");
+      }
+      return text;
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
@@ -101,7 +138,12 @@ async function startServer() {
   app.use(express.json({ limit: "10mb" }));
 
   app.get("/api/health", (_req: Request, res: Response) => {
-    res.json({ ok: true, model: MODEL_CANDIDATES[0], app: "CeleAI" });
+    res.json({
+      ok: true,
+      hasKey: Boolean(getServerApiKey()),
+      model: MODEL_CANDIDATES[0],
+      app: "CeleAI",
+    });
   });
 
   app.post("/api/chat", async (req: Request, res: Response) => {
@@ -111,65 +153,21 @@ async function startServer() {
     const language = normalizeLanguage(body.language);
 
     if (!rawMessage && !hasImage) {
-      const emptyErrors: Record<SharedAppLanguage, string> = {
-        english: "Please enter a question or attach an image.",
-        hinglish: "Please apna sawaal likhein ya ek image attach karein.",
-        hindi: "कृपया अपना सवाल लिखें या कोई छवि संलग्न करें।",
-      };
-      res.status(400).json({ error: emptyErrors[language] });
+      res.status(400).json({ error: "Please enter a question or attach an image." });
       return;
     }
 
     const prompt = rawMessage || getDefaultImagePrompt(language);
 
-    let clientDisconnected = false;
-    res.on("close", () => {
-      if (!res.writableEnded) {
-        clientDisconnected = true;
-      }
-    });
-
     try {
       const ai = getGeminiClient();
-      const contents = buildContents(body.history, prompt, body.image);
-
-      res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-      res.setHeader("Cache-Control", "no-cache, no-transform");
-      res.setHeader("Connection", "keep-alive");
-      res.flushHeaders?.();
-      res.write(": connected\n\n");
-
-      const stream = await createStreamWithTimeout(ai, contents, language);
-      let chunkCount = 0;
-
-      for await (const chunk of stream) {
-        if (clientDisconnected) break;
-        const c = chunk as GenerateContentResponse;
-        const text = c.text;
-        if (text) {
-          chunkCount += 1;
-          res.write(`data: ${JSON.stringify({ text })}\n\n`);
-        }
-      }
-
-      if (!clientDisconnected && chunkCount === 0) {
-        const formatted = formatGeminiError(new Error("EMPTY_STREAM"), language);
-        res.write(`data: ${JSON.stringify({ error: formatted.message })}\n\n`);
-      } else if (!clientDisconnected) {
-        res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-      }
+      const contents = buildContents(body.history, prompt, body.image) as Content[];
+      const text = await generateWithTimeout(ai, contents, language);
+      res.status(200).json({ text });
     } catch (err) {
-      const formatted = formatGeminiError(err, language);
+      const formatted = extractExactErrorMessage(err);
       console.error("[CeleAI /api/chat error]", err);
-      if (!res.headersSent) {
-        res.status(formatted.status).json({ error: formatted.message });
-      } else if (!clientDisconnected && !res.writableEnded) {
-        res.write(`data: ${JSON.stringify({ error: formatted.message })}\n\n`);
-      }
-    } finally {
-      if (!res.writableEnded) {
-        res.end();
-      }
+      res.status(formatted.status).json({ error: formatted.message });
     }
   });
 

@@ -1,12 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { GoogleGenAI } from "@google/genai";
-import type { Content, GenerateContentResponse } from "@google/genai";
+import type { Content } from "@google/genai";
 import {
   MODEL_CANDIDATES,
   STREAM_TIMEOUT_MS,
   buildContents,
   buildSystemInstruction,
-  formatGeminiError,
   getDefaultImagePrompt,
   normalizeLanguage,
 } from "../src/shared/celeaiPrompt.ts";
@@ -44,12 +43,14 @@ async function readJsonBody(req: VercelRequest): Promise<ChatRequestBody> {
 }
 
 function getGeminiClient(): GoogleGenAI {
-  const apiKey =
+  const apiKey = (
     process.env.GEMINI_API_KEY ||
     process.env.VITE_GEMINI_API_KEY ||
-    process.env.API_KEY;
+    process.env.API_KEY ||
+    ""
+  ).trim();
   if (!apiKey) {
-    throw new Error("MISSING_API_KEY");
+    throw new Error("API Key missing in Vercel Environment Variables");
   }
   return new GoogleGenAI({
     apiKey,
@@ -61,11 +62,11 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
-async function createStreamWithTimeout(
+async function generateWithTimeout(
   ai: GoogleGenAI,
   contents: Content[],
   language: SharedAppLanguage
-) {
+): Promise<string> {
   let lastError: unknown;
 
   for (let i = 0; i < MODEL_CANDIDATES.length; i++) {
@@ -74,10 +75,13 @@ async function createStreamWithTimeout(
 
     try {
       const timeoutPromise = new Promise<never>((_, reject) => {
-        timerId = setTimeout(() => reject(new Error("UPSTREAM_TIMEOUT")), STREAM_TIMEOUT_MS);
+        timerId = setTimeout(
+          () => reject(new Error("Gemini request timed out after 45 seconds.")),
+          STREAM_TIMEOUT_MS
+        );
       });
 
-      const callPromise = ai.models.generateContentStream({
+      const callPromise = ai.models.generateContent({
         model,
         contents,
         config: {
@@ -85,7 +89,12 @@ async function createStreamWithTimeout(
         },
       });
 
-      return await Promise.race([callPromise, timeoutPromise]);
+      const response = await Promise.race([callPromise, timeoutPromise]);
+      const text = response.text ?? "";
+      if (!text.trim()) {
+        throw new Error("Gemini returned an empty response.");
+      }
+      return text;
     } catch (err) {
       lastError = err;
       const msg = err instanceof Error ? err.message : String(err);
@@ -138,56 +147,33 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   }
 
   const prompt = rawMessage || getDefaultImagePrompt(language);
-  let clientDisconnected = false;
-  res.on("close", () => {
-    if (!res.writableEnded) {
-      clientDisconnected = true;
-    }
-  });
 
   try {
     const ai = getGeminiClient();
-    const contents = buildContents(body.history, prompt, body.image);
-
+    const contents = buildContents(body.history, prompt, body.image) as Content[];
+    const text = await generateWithTimeout(ai, contents, language);
     res.statusCode = 200;
-    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
-    res.setHeader("Cache-Control", "no-cache, no-transform");
-    res.setHeader("Connection", "keep-alive");
-    res.flushHeaders?.();
-    res.write(": connected\n\n");
-
-    const stream = await createStreamWithTimeout(ai, contents, language);
-    let chunkCount = 0;
-
-    for await (const chunk of stream) {
-      if (clientDisconnected) break;
-      const c = chunk as GenerateContentResponse;
-      if (c.text) {
-        chunkCount += 1;
-        res.write(`data: ${JSON.stringify({ text: c.text })}\n\n`);
-      }
-    }
-
-    if (!clientDisconnected && chunkCount === 0) {
-      const formatted = formatGeminiError(new Error("EMPTY_STREAM"), language);
-      res.write(`data: ${JSON.stringify({ error: formatted.message })}\n\n`);
-    } else if (!clientDisconnected) {
-      res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
-    }
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ text }));
   } catch (err) {
-    const formatted = formatGeminiError(err, language);
-    console.error("[CeleAI Vercel /api/chat error]", err);
-    if (!res.headersSent) {
-      res.statusCode = formatted.status;
-      res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ error: formatted.message }));
-      return;
-    } else if (!clientDisconnected && !res.writableEnded) {
-      res.write(`data: ${JSON.stringify({ error: formatted.message })}\n\n`);
+    const raw = err instanceof Error ? err.message : String(err);
+    let status = 500;
+    let message = raw || "Unknown error from Gemini API.";
+    try {
+      const parsed = JSON.parse(raw) as {
+        error?: { code?: number; message?: string; status?: string };
+      };
+      if (parsed?.error?.message) {
+        status = typeof parsed.error.code === "number" ? parsed.error.code : 500;
+        const statusTag = parsed.error.status ? ` (${parsed.error.status})` : "";
+        message = `HTTP ${status}${statusTag}: ${parsed.error.message}`;
+      }
+    } catch {
+      const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(raw);
+      status = statusMatch ? Number(statusMatch[1]) : 500;
     }
-  } finally {
-    if (!res.writableEnded) {
-      res.end();
-    }
+    res.statusCode = status;
+    res.setHeader("Content-Type", "application/json");
+    res.end(JSON.stringify({ error: message }));
   }
 }
