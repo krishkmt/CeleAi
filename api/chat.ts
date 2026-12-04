@@ -14,6 +14,7 @@ import type {
   SharedImageAttachment,
   SharedIncomingMessage,
 } from "../src/shared/celeaiPrompt.ts";
+import { runSdkWithMathTool } from "../src/shared/mathTool.ts";
 
 interface VercelRequest extends IncomingMessage {
   body?: unknown;
@@ -69,35 +70,13 @@ async function generateSingleAttempt(
   language: SharedAppLanguage,
   attemptTimeoutMs: number
 ): Promise<string> {
-  let timerId: ReturnType<typeof setTimeout> | undefined;
-
-  try {
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      timerId = setTimeout(
-        () => reject(new Error("Gemini request timed out.")),
-        attemptTimeoutMs
-      );
-    });
-
-    const callPromise = ai.models.generateContent({
-      model,
-      contents,
-      config: {
-        systemInstruction: buildSystemInstruction(language),
-      },
-    });
-
-    const response = await Promise.race([callPromise, timeoutPromise]);
-    const text = response.text ?? "";
-    if (!text.trim()) {
-      throw new Error("Gemini returned an empty response.");
-    }
-    return text;
-  } finally {
-    if (timerId !== undefined) {
-      clearTimeout(timerId);
-    }
-  }
+  return runSdkWithMathTool({
+    ai,
+    model,
+    contents,
+    systemInstruction: buildSystemInstruction(language),
+    attemptTimeoutMs,
+  });
 }
 
 async function generateWithTimeout(

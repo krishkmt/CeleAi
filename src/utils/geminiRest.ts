@@ -8,10 +8,17 @@ import {
   runWithGeminiRetry,
 } from "../shared/celeaiPrompt";
 import type {
+  RestContent,
   SharedAppLanguage,
   SharedImageAttachment,
   SharedIncomingMessage,
 } from "../shared/celeaiPrompt";
+import {
+  CALCULATE_TOOL_DECLARATION,
+  MAX_MATH_TOOL_ROUNDS,
+  evaluateMathExpression,
+  runSdkWithMathTool,
+} from "../shared/mathTool";
 
 declare const process: {
   env: {
@@ -73,11 +80,24 @@ interface GoogleErrorPayload {
   };
 }
 
+interface GeminiRestPart {
+  text?: string;
+  functionCall?: {
+    id?: string;
+    name?: string;
+    args?: Record<string, unknown>;
+  };
+  [key: string]: unknown;
+}
+
+interface GeminiRestCandidateContent {
+  role?: string;
+  parts?: GeminiRestPart[];
+}
+
 interface GeminiRestResponse {
   candidates?: Array<{
-    content?: {
-      parts?: Array<{ text?: string }>;
-    };
+    content?: GeminiRestCandidateContent;
   }>;
   error?: {
     code?: number;
@@ -201,7 +221,8 @@ async function callBackendChat(params: {
 async function callDirectRestForModel(params: {
   apiKey: string;
   model: string;
-  requestBody: string;
+  systemInstruction: string;
+  initialContents: RestContent[];
   attemptTimeoutMs: number;
   signal: AbortSignal;
 }): Promise<string> {
@@ -222,15 +243,33 @@ async function callDirectRestForModel(params: {
     attemptController.abort();
   }, params.attemptTimeoutMs);
 
-  try {
-    const response = await fetch(restUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: params.requestBody,
-      signal: attemptController.signal,
-    });
+  const conversation: Array<RestContent | GeminiRestCandidateContent> = [
+    ...params.initialContents,
+  ];
 
-    if (response.ok) {
+  try {
+    for (let round = 0; round <= MAX_MATH_TOOL_ROUNDS; round++) {
+      const allowTools = round < MAX_MATH_TOOL_ROUNDS;
+      const response = await fetch(restUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: {
+            parts: [{ text: params.systemInstruction }],
+          },
+          contents: conversation,
+          ...(allowTools
+            ? { tools: [{ functionDeclarations: [CALCULATE_TOOL_DECLARATION] }] }
+            : {}),
+        }),
+        signal: attemptController.signal,
+      });
+
+      if (!response.ok) {
+        const errBody = await response.text().catch(() => "");
+        throw new Error(extractExactGoogleError(response.status, errBody));
+      }
+
       const data = (await response.json()) as GeminiRestResponse;
       if (data.error?.message) {
         const statusTag = data.error.status ? ` (${data.error.status})` : "";
@@ -238,16 +277,44 @@ async function callDirectRestForModel(params: {
           `HTTP ${data.error.code ?? 500}${statusTag}: ${data.error.message}`
         );
       }
-      const text =
-        data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-      if (!text.trim()) {
-        throw new Error("Gemini returned an empty response.");
+
+      const candidateContent = data.candidates?.[0]?.content;
+      const parts = candidateContent?.parts ?? [];
+      const functionCalls = parts
+        .map((p) => p.functionCall)
+        .filter((fc): fc is NonNullable<typeof fc> => Boolean(fc));
+
+      if (!allowTools || functionCalls.length === 0 || !candidateContent) {
+        const text = parts.map((p) => p.text ?? "").join("");
+        if (!text.trim()) {
+          throw new Error("Gemini returned an empty response.");
+        }
+        return text;
       }
-      return text;
+
+      conversation.push(candidateContent);
+
+      const responseParts = functionCalls.map((fc) => {
+        const result =
+          fc.name === "calculate"
+            ? evaluateMathExpression(fc.args)
+            : { ok: false, error: `Unknown function ${fc.name}` };
+        return {
+          functionResponse: {
+            ...(fc.id ? { id: fc.id } : {}),
+            name: fc.name || "calculate",
+            response: { ...result },
+          },
+        };
+      });
+
+      conversation.push({
+        role: "user",
+        parts: responseParts as unknown as RestContent["parts"],
+      });
     }
 
-    const errBody = await response.text().catch(() => "");
-    throw new Error(extractExactGoogleError(response.status, errBody));
+    throw new Error("Gemini exceeded calculation tool steps.");
   } catch (err) {
     if (timedOut && !params.signal.aborted) {
       throw new Error("HTTP 504 (DEADLINE_EXCEEDED): Gemini request timed out.");
@@ -272,37 +339,21 @@ async function callSdkNonStreaming(params: {
 }): Promise<string> {
   const ai = new GoogleGenAI({ apiKey: params.apiKey });
   const contents = buildContents(params.history, params.prompt, params.image) as Content[];
+  const systemInstruction = buildSystemInstruction(params.language);
 
   return runWithGeminiRetry(async (model, attemptTimeoutMs) => {
     if (params.signal.aborted) {
       throw new DOMException("Aborted", "AbortError");
     }
 
-    let timerId: number | undefined;
     try {
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        timerId = window.setTimeout(
-          () => reject(new Error("HTTP 504 (DEADLINE_EXCEEDED): Gemini request timed out.")),
-          attemptTimeoutMs
-        );
+      return await runSdkWithMathTool({
+        ai,
+        model,
+        contents,
+        systemInstruction,
+        attemptTimeoutMs,
       });
-
-      const response = await Promise.race([
-        ai.models.generateContent({
-          model,
-          contents,
-          config: {
-            systemInstruction: buildSystemInstruction(params.language),
-          },
-        }),
-        timeoutPromise,
-      ]);
-
-      const text = response.text ?? "";
-      if (!text.trim()) {
-        throw new Error("Gemini returned an empty response.");
-      }
-      return text;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       if (msg.startsWith("HTTP ")) {
@@ -311,10 +362,6 @@ async function callSdkNonStreaming(params: {
       const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(msg);
       const code = statusMatch ? Number(statusMatch[1]) : 500;
       throw new Error(extractExactGoogleError(code, msg));
-    } finally {
-      if (timerId !== undefined) {
-        window.clearTimeout(timerId);
-      }
     }
   }, params.signal);
 }
@@ -342,12 +389,7 @@ export async function askGemini(params: {
 
   // 3. Direct non-streaming REST fetch with exponential retry & model fallback, plus SDK fallback.
   const contents = buildContents(params.history, params.prompt, params.image);
-  const requestBody = JSON.stringify({
-    systemInstruction: {
-      parts: [{ text: buildSystemInstruction(params.language) }],
-    },
-    contents,
-  });
+  const systemInstruction = buildSystemInstruction(params.language);
 
   try {
     return await runWithGeminiRetry(
@@ -355,7 +397,8 @@ export async function askGemini(params: {
         callDirectRestForModel({
           apiKey,
           model,
-          requestBody,
+          systemInstruction,
+          initialContents: contents,
           attemptTimeoutMs,
           signal: params.signal,
         }),

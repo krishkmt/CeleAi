@@ -18,14 +18,20 @@ function normalizeMathDelimiters(markdown: string): string {
       if (index % 2 === 1) return segment;
 
       let out = segment;
-      // Display math: \[ ... \] -> $$ ... $$
+      // Display math: \[ ... \] -> padded $$ ... $$ block
       out = out.replace(/\\\[([\s\S]*?)\\\]/g, (_m, inner: string) => {
-        return `\n$$\n${inner.trim()}\n$$\n`;
+        return `\n\n$$\n${inner.trim()}\n$$\n\n`;
+      });
+      // Ensure $$ ... $$ always sits on its own blank-line-separated block
+      out = out.replace(/\$\$([\s\S]*?)\$\$/g, (_m, inner: string) => {
+        return `\n\n$$\n${inner.trim()}\n$$\n\n`;
       });
       // Inline math: \( ... \) -> $ ... $
       out = out.replace(/\\\(([\s\S]*?)\\\)/g, (_m, inner: string) => {
         return `$${inner.trim()}$`;
       });
+      // Collapse excessive 3+ newlines down to 2 cleanly
+      out = out.replace(/\n{3,}/g, "\n\n");
       return out;
     })
     .join("");
@@ -90,41 +96,45 @@ export function MarkdownAnswer({ content, copyLabel, copiedLabel }: MarkdownAnsw
   const normalizedContent = useMemo(() => normalizeMathDelimiters(content), [content]);
 
   return (
-    <div className="celeai-prose text-[15.5px] leading-[1.7] tracking-[0.008em] text-slate-800 dark:text-[#E7EAEF] [&_.katex-display]:my-3 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1.5 [&_.katex]:text-[1.03em] [&_.katex]:text-slate-950 dark:[&_.katex]:text-white">
+    <div className="celeai-prose text-[15.5px] leading-[1.82] tracking-[0.008em] text-slate-800 dark:text-[#E7EAEF] [&_.katex-display]:my-4 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:rounded-xl [&_.katex-display]:border [&_.katex-display]:border-slate-200/80 [&_.katex-display]:bg-slate-50/75 [&_.katex-display]:px-4 [&_.katex-display]:py-3 dark:[&_.katex-display]:border-white/[0.08] dark:[&_.katex-display]:bg-white/[0.03] [&_.katex]:text-[1.06em] [&_.katex]:text-slate-950 dark:[&_.katex]:text-white">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
         components={{
           h1: ({ children }) => (
-            <h1 className="mt-4 mb-2.5 font-[family-name:var(--font-display)] text-lg font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
+            <h1 className="mt-6 mb-3 font-[family-name:var(--font-display)] text-lg font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
               {children}
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="mt-4 mb-2 font-[family-name:var(--font-display)] text-[17px] font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
+            <h2 className="mt-6 mb-2.5 font-[family-name:var(--font-display)] text-[17px] font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="mt-3.5 mb-1.5 font-[family-name:var(--font-display)] text-[15.5px] font-semibold text-[#9A580A] dark:text-[#F4D59D] first:mt-0">
+            <h3 className="mt-5 mb-2 font-[family-name:var(--font-display)] text-[15.5px] font-semibold text-[#9A580A] dark:text-[#F4D59D] first:mt-0">
               {children}
             </h3>
           ),
           p: ({ children }) => (
-            <p className="mb-3 last:mb-0 text-slate-800 dark:text-[#E4E8EE]">{children}</p>
+            <p className="mb-4 last:mb-0 leading-[1.82] text-slate-800 dark:text-[#E4E8EE]">
+              {children}
+            </p>
           ),
           ul: ({ children }) => (
-            <ul className="mb-3.5 space-y-1.5 pl-5 list-disc marker:text-[#9A580A] dark:marker:text-[#E8B059]/85 last:mb-0">
+            <ul className="mb-4.5 space-y-3 pl-5 list-disc marker:text-[#9A580A] dark:marker:text-[#E8B059]/85 last:mb-0">
               {children}
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="mb-3.5 space-y-2 pl-5 list-decimal tabular-nums marker:font-semibold marker:text-[#9A580A] dark:marker:text-[#E8B059] last:mb-0">
+            <ol className="mb-4.5 space-y-3.5 pl-5 list-decimal tabular-nums marker:font-semibold marker:text-[#9A580A] dark:marker:text-[#E8B059] last:mb-0">
               {children}
             </ol>
           ),
           li: ({ children }) => (
-            <li className="pl-1 leading-[1.65] text-slate-800 dark:text-[#E4E8EE]">{children}</li>
+            <li className="pl-1.5 leading-[1.8] text-slate-800 dark:text-[#E4E8EE] [&>p]:mb-2.5 [&>p:last-child]:mb-0">
+              {children}
+            </li>
           ),
           strong: ({ children }) => (
             <strong className="font-semibold text-slate-950 dark:text-white">{children}</strong>
@@ -133,11 +143,11 @@ export function MarkdownAnswer({ content, copyLabel, copiedLabel }: MarkdownAnsw
             <em className="italic text-slate-700 dark:text-[#D4DBE6]">{children}</em>
           ),
           blockquote: ({ children }) => (
-            <blockquote className="my-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[14.5px] text-slate-700 dark:border-white/[0.1] dark:bg-[#0B0C0E] dark:text-[#CFD6E2]">
+            <blockquote className="my-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-[14.5px] text-slate-700 dark:border-white/[0.1] dark:bg-[#0B0C0E] dark:text-[#CFD6E2]">
               {children}
             </blockquote>
           ),
-          hr: () => <hr className="my-4 border-slate-200 dark:border-white/[0.08]" />,
+          hr: () => <hr className="my-5 border-slate-200 dark:border-white/[0.08]" />,
           a: ({ href, children }) => (
             <a
               href={href}
