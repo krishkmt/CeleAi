@@ -1,0 +1,166 @@
+import { useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { Check, Copy } from "lucide-react";
+import { copyTextToClipboard } from "../utils/storage";
+
+interface CodeBlockProps {
+  language: string;
+  code: string;
+  copyLabel: string;
+  copiedLabel: string;
+}
+
+function CodeBlock({ language, code, copyLabel, copiedLabel }: CodeBlockProps) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyCode = async () => {
+    const ok = await copyTextToClipboard(code);
+    if (ok) {
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    }
+  };
+
+  return (
+    <div className="my-3.5 overflow-hidden rounded-xl border border-slate-200 bg-[#F4F5F8] dark:border-white/[0.1] dark:bg-black">
+      <div className="flex items-center justify-between border-b border-slate-200 bg-[#ECEEF2] px-3.5 py-2 dark:border-white/[0.08] dark:bg-[#0B0C0E]">
+        <span className="font-mono text-xs text-slate-600 dark:text-[#A1AAB8]">
+          {language || "code"}
+        </span>
+        <button
+          type="button"
+          onClick={handleCopyCode}
+          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-black/[0.06] hover:text-slate-950 dark:text-[#C8CFD9] dark:hover:bg-white/[0.08] dark:hover:text-white focus-visible:outline-2 focus-visible:outline-[#B4690E] dark:focus-visible:outline-[#E8B059]"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-[#9A580A] dark:text-[#E8B059]" />
+              <span className="text-[#9A580A] dark:text-[#E8B059]">{copiedLabel}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5" />
+              <span>{copyLabel}</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="overflow-x-auto p-3.5 font-mono text-[13px] leading-relaxed text-slate-900 dark:text-[#E7EBEF]">
+        <code>{code}</code>
+      </pre>
+    </div>
+  );
+}
+
+interface MarkdownAnswerProps {
+  content: string;
+  copyLabel: string;
+  copiedLabel: string;
+}
+
+export function MarkdownAnswer({ content, copyLabel, copiedLabel }: MarkdownAnswerProps) {
+  return (
+    <div className="celeai-prose text-[15.5px] leading-[1.7] tracking-[0.008em] text-slate-800 dark:text-[#E7EAEF]">
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h1: ({ children }) => (
+            <h1 className="mt-4 mb-2.5 font-[family-name:var(--font-display)] text-lg font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
+              {children}
+            </h1>
+          ),
+          h2: ({ children }) => (
+            <h2 className="mt-4 mb-2 font-[family-name:var(--font-display)] text-[17px] font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
+              {children}
+            </h2>
+          ),
+          h3: ({ children }) => (
+            <h3 className="mt-3.5 mb-1.5 font-[family-name:var(--font-display)] text-[15.5px] font-semibold text-[#9A580A] dark:text-[#F4D59D] first:mt-0">
+              {children}
+            </h3>
+          ),
+          p: ({ children }) => (
+            <p className="mb-3 last:mb-0 text-slate-800 dark:text-[#E4E8EE]">{children}</p>
+          ),
+          ul: ({ children }) => (
+            <ul className="mb-3.5 space-y-1.5 pl-5 list-disc marker:text-[#9A580A] dark:marker:text-[#E8B059]/85 last:mb-0">
+              {children}
+            </ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="mb-3.5 space-y-2 pl-5 list-decimal tabular-nums marker:font-semibold marker:text-[#9A580A] dark:marker:text-[#E8B059] last:mb-0">
+              {children}
+            </ol>
+          ),
+          li: ({ children }) => (
+            <li className="pl-1 leading-[1.65] text-slate-800 dark:text-[#E4E8EE]">{children}</li>
+          ),
+          strong: ({ children }) => (
+            <strong className="font-semibold text-slate-950 dark:text-white">{children}</strong>
+          ),
+          em: ({ children }) => (
+            <em className="italic text-slate-700 dark:text-[#D4DBE6]">{children}</em>
+          ),
+          blockquote: ({ children }) => (
+            <blockquote className="my-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-[14.5px] text-slate-700 dark:border-white/[0.1] dark:bg-[#0B0C0E] dark:text-[#CFD6E2]">
+              {children}
+            </blockquote>
+          ),
+          hr: () => <hr className="my-4 border-slate-200 dark:border-white/[0.08]" />,
+          a: ({ href, children }) => (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-[#9A580A] underline decoration-[#9A580A]/40 underline-offset-4 hover:decoration-[#9A580A] dark:text-[#E8B059] dark:decoration-[#E8B059]/40 dark:hover:decoration-[#E8B059]"
+            >
+              {children}
+            </a>
+          ),
+          table: ({ children }) => (
+            <div className="my-3.5 overflow-x-auto rounded-xl border border-slate-200 dark:border-white/[0.1]">
+              <table className="w-full border-collapse text-left text-sm tabular-nums">
+                {children}
+              </table>
+            </div>
+          ),
+          thead: ({ children }) => (
+            <thead className="border-b border-slate-200 bg-slate-100 text-xs font-semibold text-slate-700 dark:border-white/[0.08] dark:bg-[#0B0C0E] dark:text-[#CFD6E2]">
+              {children}
+            </thead>
+          ),
+          th: ({ children }) => <th className="px-3.5 py-2.5">{children}</th>,
+          td: ({ children }) => (
+            <td className="border-t border-slate-200 px-3.5 py-2.5 text-slate-800 dark:border-white/[0.07] dark:text-[#E0E4EC]">
+              {children}
+            </td>
+          ),
+          code: ({ className, children }) => {
+            const match = /language-(\w+)/.exec(className || "");
+            const rawCode = String(children ?? "").replace(/\n$/, "");
+            const isBlock = Boolean(match) || rawCode.includes("\n");
+            if (isBlock) {
+              return (
+                <CodeBlock
+                  language={match?.[1] || ""}
+                  code={rawCode}
+                  copyLabel={copyLabel}
+                  copiedLabel={copiedLabel}
+                />
+              );
+            }
+            return (
+              <code className="rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[13px] text-[#9A580A] dark:border-white/[0.1] dark:bg-black dark:text-[#F4D59D]">
+                {children}
+              </code>
+            );
+          },
+          pre: ({ children }) => <>{children}</>,
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "CalestiaAi",
+  "description": "Sleek dark-mode AI assistant delivering unlimited, clear step-by-step answers in simple Hinglish powered by Gemini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
