@@ -1,11 +1,8 @@
-import type { Content, Part } from "@google/genai";
-
 export type SharedAppLanguage = "english" | "hinglish" | "hindi";
 
 export const MODEL_CANDIDATES = [
   "gemini-2.5-flash",
   "gemini-4-hydrogen",
-  "gemini-3.1-flash-lite",
 ] as const;
 
 export const STREAM_TIMEOUT_MS = 45000;
@@ -19,6 +16,15 @@ export interface SharedIncomingMessage {
 export interface SharedImageAttachment {
   mimeType: string;
   data: string;
+}
+
+export type RestPart =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } };
+
+export interface RestContent {
+  role: "user" | "model";
+  parts: RestPart[];
 }
 
 export function normalizeLanguage(lang: unknown): SharedAppLanguage {
@@ -97,14 +103,14 @@ export function buildContents(
   history: SharedIncomingMessage[] | undefined,
   prompt: string,
   image: SharedImageAttachment | null | undefined
-): Content[] {
-  const contents: Content[] = [];
+): RestContent[] {
+  const contents: RestContent[] = [];
 
   if (Array.isArray(history)) {
     for (const item of history) {
       if (!item) continue;
       const role = item.role === "user" ? "user" : "model";
-      const parts: Part[] = [];
+      const parts: RestPart[] = [];
 
       if (role === "user" && typeof item.imageDataUrl === "string") {
         const parsed = parseDataUrl(item.imageDataUrl);
@@ -125,7 +131,7 @@ export function buildContents(
       if (parts.length === 0) continue;
 
       const last = contents[contents.length - 1];
-      if (last && last.role === role && last.parts) {
+      if (last && last.role === role) {
         last.parts.push(...parts);
       } else {
         contents.push({ role, parts });
@@ -137,7 +143,7 @@ export function buildContents(
     contents.shift();
   }
 
-  const currentParts: Part[] = [];
+  const currentParts: RestPart[] = [];
   if (
     image &&
     typeof image.mimeType === "string" &&
@@ -158,7 +164,7 @@ export function buildContents(
   }
 
   const last = contents[contents.length - 1];
-  if (last && last.role === "user" && last.parts) {
+  if (last && last.role === "user") {
     last.parts.push(...currentParts);
   } else {
     contents.push({ role: "user", parts: currentParts });
@@ -178,60 +184,8 @@ export function getDefaultImagePrompt(language: SharedAppLanguage): string {
 
 export function formatGeminiError(
   err: unknown,
-  language: SharedAppLanguage
+  _language: SharedAppLanguage
 ): { status: number; message: string } {
   const raw = err instanceof Error ? err.message : String(err);
-
-  const messages: Record<
-    SharedAppLanguage,
-    { missing: string; invalid: string; rate: string; notFound: string; timeout: string; fallback: string }
-  > = {
-    english: {
-      missing:
-        "Gemini API key is not configured. Please set VITE_GEMINI_API_KEY or GEMINI_API_KEY in your environment variables.",
-      invalid:
-        "Gemini API key appears invalid or unauthorized. Please verify your API key configuration.",
-      rate: "The service is currently busy (rate limit). Please wait a few seconds and try again.",
-      notFound: "The requested AI model is unavailable right now. Please try again shortly.",
-      timeout: "The request took too long to respond. Please check your connection and try again.",
-      fallback: "Unable to generate a response right now. Please try again.",
-    },
-    hinglish: {
-      missing:
-        "Gemini API key configured nahi hai. Please environment variables mein VITE_GEMINI_API_KEY ya GEMINI_API_KEY set karein.",
-      invalid: "Gemini API key invalid ya unauthorized hai. Please apni API key verify karein.",
-      rate: "Abhi server par zyada load hai (rate limit). Kuch seconds baad dobara try karein.",
-      notFound: "Requested AI model abhi available nahi hai. Thodi der baad dobara try karein.",
-      timeout: "Response aane mein zyada samay lag gaya. Please connection check karke dobara try karein.",
-      fallback: "Abhi response generate karne mein samasya aayi. Please dobara try karein.",
-    },
-    hindi: {
-      missing:
-        "Gemini API कुंजी सेट नहीं है। कृपया एनवायरनमेंट वेरिएबल्स में VITE_GEMINI_API_KEY या GEMINI_API_KEY जोड़ें।",
-      invalid: "Gemini API कुंजी अमान्य या अनधिकृत है। कृपया अपनी API कुंजी सत्यापित करें।",
-      rate: "अभी सेवा पर अधिक लोड है (रेट लिमिट)। कृपया कुछ सेकंड बाद फिर प्रयास करें।",
-      notFound: "अनुरोधित AI मॉडल अभी उपलब्ध नहीं है। कृपया थोड़ी देर बाद फिर प्रयास करें।",
-      timeout: "उत्तर मिलने में बहुत अधिक समय लग गया। कृपया कनेक्शन जांचकर पुनः प्रयास करें।",
-      fallback: "अभी उत्तर तैयार करने में समस्या आई। कृपया पुनः प्रयास करें।",
-    },
-  };
-
-  const m = messages[language];
-
-  if (raw === "MISSING_API_KEY") {
-    return { status: 500, message: m.missing };
-  }
-  if (raw === "UPSTREAM_TIMEOUT") {
-    return { status: 504, message: m.timeout };
-  }
-  if (raw.includes("403") || raw.includes("PERMISSION_DENIED") || raw.includes("API_KEY_INVALID")) {
-    return { status: 403, message: m.invalid };
-  }
-  if (raw.includes("429") || raw.includes("RESOURCE_EXHAUSTED")) {
-    return { status: 429, message: m.rate };
-  }
-  if (raw.includes("404") || raw.includes("NOT_FOUND")) {
-    return { status: 404, message: m.notFound };
-  }
-  return { status: 500, message: m.fallback };
+  return { status: 500, message: raw };
 }
