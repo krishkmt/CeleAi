@@ -33,6 +33,10 @@ import {
   processImageFile,
 } from "./utils/mediaAndSpeech";
 import {
+  getClientGeminiApiKey,
+  streamGeminiClientFallback,
+} from "./utils/geminiFallback";
+import {
   buildChatTitle,
   createId,
   loadActiveChatId,
@@ -405,66 +409,132 @@ export default function App() {
       }, CLIENT_TIMEOUT_MS);
 
       try {
-        const response = await fetch("/api/chat", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: prompt,
-            history: historyForApi,
-            language: targetLanguage,
-            image: imagePayload ?? null,
-          }),
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          let errMsg = localized.genericFetchError;
-          try {
-            const data = await response.json();
-            if (typeof data?.error === "string") errMsg = data.error;
-          } catch {
-            // Keep default message
-          }
-          throw new Error(errMsg);
-        }
-
-        if (!response.body) {
-          throw new Error(localized.noStreamError);
-        }
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = "";
         let accumulated = "";
+        let shouldUseClientFallback = false;
+        let serverErrorMessage: string | null = null;
 
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
+        try {
+          const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              message: prompt,
+              history: historyForApi,
+              language: targetLanguage,
+              image: imagePayload ?? null,
+            }),
+            signal: controller.signal,
+          });
 
-          const lines = buffer.split("\n");
-          buffer = lines.pop() ?? "";
+          const contentType = response.headers.get("content-type") || "";
 
-          for (const rawLine of lines) {
-            const line = rawLine.trim();
-            if (!line.startsWith("data:")) continue;
-            const jsonStr = line.slice(5).trim();
-            if (!jsonStr) continue;
-
+          if (!response.ok) {
+            let errMsg = localized.genericFetchError;
             try {
-              const payload = JSON.parse(jsonStr) as {
-                text?: string;
-                done?: boolean;
-                error?: string;
-              };
+              const data = await response.json();
+              if (typeof data?.error === "string") errMsg = data.error;
+            } catch {
+              // Keep default message
+            }
+            if (
+              (response.status === 404 ||
+                response.status === 405 ||
+                response.status === 500) &&
+              Boolean(getClientGeminiApiKey())
+            ) {
+              shouldUseClientFallback = true;
+              serverErrorMessage = errMsg;
+            } else {
+              throw new Error(errMsg);
+            }
+          } else if (!contentType.includes("text/event-stream") || !response.body) {
+            if (getClientGeminiApiKey()) {
+              shouldUseClientFallback = true;
+            } else {
+              throw new Error(localized.noStreamError);
+            }
+          } else {
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
 
-              if (payload.error) {
-                throw new Error(payload.error);
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+
+              const lines = buffer.split("\n");
+              buffer = lines.pop() ?? "";
+
+              for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line.startsWith("data:")) continue;
+                const jsonStr = line.slice(5).trim();
+                if (!jsonStr) continue;
+
+                try {
+                  const payload = JSON.parse(jsonStr) as {
+                    text?: string;
+                    done?: boolean;
+                    error?: string;
+                  };
+
+                  if (payload.error) {
+                    throw new Error(payload.error);
+                  }
+
+                  if (payload.text) {
+                    accumulated += payload.text;
+                    const snapshot = accumulated;
+                    setChats((prev) =>
+                      prev.map((c) => {
+                        if (c.id !== targetChatId) return c;
+                        return {
+                          ...c,
+                          updatedAt: Date.now(),
+                          messages: c.messages.map((m) =>
+                            m.id === assistantMessageId ? { ...m, text: snapshot } : m
+                          ),
+                        };
+                      })
+                    );
+                  }
+                } catch (parseErr) {
+                  if (parseErr instanceof Error && !jsonStr.startsWith("{")) {
+                    continue;
+                  }
+                  if (
+                    parseErr instanceof Error &&
+                    parseErr.message !== "Unexpected end of JSON input"
+                  ) {
+                    throw parseErr;
+                  }
+                }
               }
+            }
+          }
+        } catch (fetchErr) {
+          if (fetchErr instanceof DOMException && fetchErr.name === "AbortError") {
+            throw fetchErr;
+          }
+          if (getClientGeminiApiKey()) {
+            shouldUseClientFallback = true;
+            serverErrorMessage =
+              fetchErr instanceof Error ? fetchErr.message : localized.genericFetchError;
+          } else {
+            throw fetchErr;
+          }
+        }
 
-              if (payload.text) {
-                accumulated += payload.text;
-                const snapshot = accumulated;
+        if (shouldUseClientFallback) {
+          try {
+            accumulated = await streamGeminiClientFallback({
+              prompt,
+              history: historyForApi,
+              language: targetLanguage,
+              image: imagePayload ?? null,
+              signal: controller.signal,
+              onChunk: (snapshot) => {
                 setChats((prev) =>
                   prev.map((c) => {
                     if (c.id !== targetChatId) return c;
@@ -477,15 +547,17 @@ export default function App() {
                     };
                   })
                 );
-              }
-            } catch (parseErr) {
-              if (parseErr instanceof Error && !jsonStr.startsWith("{")) {
-                continue;
-              }
-              if (parseErr instanceof Error && parseErr.message !== "Unexpected end of JSON input") {
-                throw parseErr;
-              }
+              },
+            });
+          } catch (fallbackErr) {
+            if (fallbackErr instanceof DOMException && fallbackErr.name === "AbortError") {
+              throw fallbackErr;
             }
+            const msg =
+              fallbackErr instanceof Error
+                ? fallbackErr.message
+                : serverErrorMessage || localized.genericFetchError;
+            throw new Error(msg);
           }
         }
 
