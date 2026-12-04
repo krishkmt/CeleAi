@@ -15,6 +15,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { Analytics } from "@vercel/analytics/react";
 import { EmptyState } from "./components/EmptyState";
 import { MessageItem } from "./components/MessageItem";
 import { SettingsModal } from "./components/SettingsModal";
@@ -1098,6 +1099,7 @@ export default function App() {
         onChangeResponseStyle={setResponseStyle}
         onChangeMemoryEnabled={setMemoryEnabled}
       />
+      <Analytics />
     </div>
   );
 }
