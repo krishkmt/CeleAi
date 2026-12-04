@@ -46,23 +46,26 @@ export function buildSystemInstruction(language: SharedAppLanguage): string {
 - Provide accurate, clear, and well-structured answers:
   1. Begin with a concise 1–2 sentence direct answer or summary.
   2. When explaining processes, math, coding, study doubts, or multi-part topics, break the explanation into clearly numbered steps (**Step 1: ...**, **Step 2: ...**, etc.).
-  3. If an image or document is attached, examine all visible text, equations, diagrams, or details carefully and solve or explain it step-by-step.
-  4. Use clean bullet points, bold key terms, and properly tagged code blocks where helpful.
-  5. Keep paragraphs concise and readable on both mobile and desktop screens.`,
+  3. Format mathematical symbols, fractions, roots, and equations using standard LaTeX delimiters ($...$ for inline math and $$...$$ for display equations)—never wrap math equations in code backticks.
+  4. If an image or document is attached, examine all visible text, equations, diagrams, or details carefully and solve or explain it step-by-step.
+  5. Use clean bullet points, bold key terms, and properly tagged code blocks where helpful.
+  6. Keep paragraphs concise and readable on both mobile and desktop screens.`,
     hinglish: `RESPONSE STRUCTURE:
 - Sahi, clear aur well-structured jawab dein:
   1. Sabse pehle 1–2 lines mein seedha aur clear summary ya main answer dein.
   2. Jab kisi topic, math problem, coding, study doubt ya process ko samjhana ho, toh use numbered steps mein divide karein (**Step 1: ...**, **Step 2: ...**, etc.).
-  3. Agar user ne koi image ya document attach kiya hai, toh usmein dikh rahe text, equations ya details ko dhyan se padhkar step-by-step solve ya explain karein.
-  4. Zaroorat ke hisaab se bullet points, bold headings aur clean code blocks (language tag ke saath) use karein.
-  5. Paragraphs chhote aur readable rakhein taaki mobile aur desktop dono par aasani se padha ja sake.`,
+  3. Mathematical symbols, fractions, roots aur equations ko standard LaTeX delimiters ($...$ inline ke liye aur $$...$$ block equations ke liye) mein likhein — math formulas ko code backticks mein na likhein.
+  4. Agar user ne koi image ya document attach kiya hai, toh usmein dikh rahe text, equations ya details ko dhyan se padhkar step-by-step solve ya explain karein.
+  5. Zaroorat ke hisaab se bullet points, bold headings aur clean code blocks (language tag ke saath) use karein.
+  6. Paragraphs chhote aur readable rakhein taaki mobile aur desktop dono par aasani se padha ja sake.`,
     hindi: `RESPONSE STRUCTURE:
 - सटीक, स्पष्ट और सुव्यवस्थित उत्तर दें:
   1. सबसे पहले 1–2 पंक्तियों में सीधा और स्पष्ट सारांश या मुख्य उत्तर दें।
   2. किसी प्रक्रिया, गणित, कोडिंग, पढ़ाई से जुड़े प्रश्न या जटिल विषय को स्पष्ट चरणों में बाँटकर समझाएँ (**Step 1: ...**, **Step 2: ...** या **चरण 1: ...**)।
-  3. यदि उपयोगकर्ता ने कोई छवि (image) या दस्तावेज़ संलग्न किया है, तो उसमें दिख रहे पाठ, समीकरण या विवरण को ध्यान से पढ़कर चरण-दर-चरण हल या व्याख्या करें।
-  4. आवश्यकतानुसार बुलेट पॉइंट्स, मुख्य शब्दों को बोल्ड और साफ़ कोड ब्लॉक का उपयोग करें।
-  5. पैराग्राफ़ छोटे और पढ़ने में सरल रखें।`,
+  3. गणित के चिह्न, भिन्न (fractions), वर्गमूल और समीकरणों को मानक LaTeX delimiters (इनलाइन के लिए $...$ और ब्लॉक समीकरणों के लिए $$...$$) में लिखें — गणित के सूत्रों को कोड बैकटिक्स में न लिखें।
+  4. यदि उपयोगकर्ता ने कोई छवि (image) या दस्तावेज़ संलग्न किया है, तो उसमें दिख रहे पाठ, समीकरण या विवरण को ध्यान से पढ़कर चरण-दर-चरण हल या व्याख्या करें।
+  5. आवश्यकतानुसार बुलेट पॉइंट्स, मुख्य शब्दों को बोल्ड और साफ़ कोड ब्लॉक का उपयोग करें।
+  6. पैराग्राफ़ छोटे और पढ़ने में सरल रखें।`,
   };
 
   return `You are CeleAI, a smart, adaptable, and helpful AI assistant.

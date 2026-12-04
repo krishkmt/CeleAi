@@ -1,8 +1,35 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import remarkMath from "remark-math";
+import rehypeKatex from "rehype-katex";
 import { Check, Copy } from "lucide-react";
 import { copyTextToClipboard } from "../utils/storage";
+
+/**
+ * Normalizes LaTeX math delimiters (\[...\] and \(...\)) into $$...$$ and $...$
+ * so remark-math renders them cleanly, while preserving fenced and inline code blocks.
+ */
+function normalizeMathDelimiters(markdown: string): string {
+  const segments = markdown.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
+  return segments
+    .map((segment, index) => {
+      // Odd indices are code blocks / inline code — leave untouched
+      if (index % 2 === 1) return segment;
+
+      let out = segment;
+      // Display math: \[ ... \] -> $$ ... $$
+      out = out.replace(/\\\[([\s\S]*?)\\\]/g, (_m, inner: string) => {
+        return `\n$$\n${inner.trim()}\n$$\n`;
+      });
+      // Inline math: \( ... \) -> $ ... $
+      out = out.replace(/\\\(([\s\S]*?)\\\)/g, (_m, inner: string) => {
+        return `$${inner.trim()}$`;
+      });
+      return out;
+    })
+    .join("");
+}
 
 interface CodeBlockProps {
   language: string;
@@ -60,10 +87,13 @@ interface MarkdownAnswerProps {
 }
 
 export function MarkdownAnswer({ content, copyLabel, copiedLabel }: MarkdownAnswerProps) {
+  const normalizedContent = useMemo(() => normalizeMathDelimiters(content), [content]);
+
   return (
-    <div className="celeai-prose text-[15.5px] leading-[1.7] tracking-[0.008em] text-slate-800 dark:text-[#E7EAEF]">
+    <div className="celeai-prose text-[15.5px] leading-[1.7] tracking-[0.008em] text-slate-800 dark:text-[#E7EAEF] [&_.katex-display]:my-3 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:py-1.5 [&_.katex]:text-[1.03em] [&_.katex]:text-slate-950 dark:[&_.katex]:text-white">
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
+        remarkPlugins={[remarkGfm, remarkMath]}
+        rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
         components={{
           h1: ({ children }) => (
             <h1 className="mt-4 mb-2.5 font-[family-name:var(--font-display)] text-lg font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
@@ -159,7 +189,7 @@ export function MarkdownAnswer({ content, copyLabel, copiedLabel }: MarkdownAnsw
           pre: ({ children }) => <>{children}</>,
         }}
       >
-        {content}
+        {normalizedContent}
       </ReactMarkdown>
     </div>
   );

@@ -80,10 +80,43 @@ export async function processImageFile(file: File): Promise<ImageAttachment> {
   }
 }
 
+function cleanLatexMathForSpeech(input: string): string {
+  return input
+    .replace(/\\\[([\s\S]*?)\\\]/g, " $1 ")
+    .replace(/\\\(([\s\S]*?)\\\)/g, " $1 ")
+    .replace(/\$\$([\s\S]*?)\$\$/g, " $1 ")
+    .replace(/\$([^$\n]+)\$/g, " $1 ")
+    .replace(/\\frac\{([^{}]+)\}\{([^{}]+)\}/g, "$1 over $2")
+    .replace(/\\sqrt\{([^{}]+)\}/g, "square root of $1")
+    .replace(/\\times/g, " times ")
+    .replace(/\\cdot/g, " times ")
+    .replace(/\\div/g, " divided by ")
+    .replace(/\\pm/g, " plus or minus ")
+    .replace(/\\neq/g, " not equal to ")
+    .replace(/\\leq/g, " less than or equal to ")
+    .replace(/\\geq/g, " greater than or equal to ")
+    .replace(/\\approx/g, " approximately ")
+    .replace(/\\pi/g, " pi ")
+    .replace(/\\theta/g, " theta ")
+    .replace(/\\alpha/g, " alpha ")
+    .replace(/\\beta/g, " beta ")
+    .replace(/\\gamma/g, " gamma ")
+    .replace(/\\infty/g, " infinity ")
+    .replace(/\^2\b/g, " squared")
+    .replace(/\^3\b/g, " cubed")
+    .replace(/\^\{([^{}]+)\}/g, " to the power of $1")
+    .replace(/_\{([^{}]+)\}/g, " $1")
+    .replace(/\\(?:text|mathrm|mathbf)\{([^{}]+)\}/g, "$1")
+    .replace(/\\[a-zA-Z]+/g, " ")
+    .replace(/[{}]/g, "");
+}
+
 export function cleanMarkdownForSpeech(markdown: string): string {
-  return markdown
+  const withoutCode = markdown
     .replace(/```[\s\S]*?```/g, " Code example included. ")
-    .replace(/`([^`]+)`/g, "$1")
+    .replace(/`([^`]+)`/g, "$1");
+
+  return cleanLatexMathForSpeech(withoutCode)
     .replace(/!\[([^\]]*)\]\([^)]+\)/g, "$1")
     .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replace(/^#{1,6}\s+/gm, "")
