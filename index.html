@@ -1,38 +1,45 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>CeleAI — Step-by-Step AI Assistant</title>
+    <title>CeleAi — Aura</title>
     <meta
       name="description"
-      content="CeleAI — Unlimited, clear step-by-step AI answers in Hindi, English, and Hinglish powered by Gemini."
+      content="CeleAi — Expressive thinking companion and step-by-step assistant in Hindi, English, and Hinglish."
     />
-    <meta property="og:title" content="CeleAI — Step-by-Step AI Assistant" />
+    <meta property="og:title" content="CeleAi — Aura" />
     <meta
       property="og:description"
-      content="CeleAI — Unlimited, clear step-by-step AI answers in Hindi, English, and Hinglish powered by Gemini."
+      content="CeleAi — Expressive thinking companion and step-by-step assistant in Hindi, English, and Hinglish."
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;1,9..144,400&family=JetBrains+Mono:wght@400;500&family=Manrope:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
     <script>
       try {
         var t = localStorage.getItem("celeai_theme_v1");
-        if (t === "light") {
+        var isLight =
+          t === "light" ||
+          (t === "system" &&
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: light)").matches);
+        if (isLight) {
           document.documentElement.classList.remove("dark");
+          document.documentElement.setAttribute("data-theme", "light");
         } else {
           document.documentElement.classList.add("dark");
+          document.documentElement.setAttribute("data-theme", "dark");
         }
       } catch (e) {}
     </script>
   </head>
-  <body class="bg-[#F8F9FB] text-[#111318] dark:bg-black dark:text-[#F3F4F6] antialiased selection:bg-[#B4690E]/20 selection:text-[#111318] dark:selection:bg-[#E8B059]/25 dark:selection:text-[#F8DFB4]">
+  <body class="antialiased">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

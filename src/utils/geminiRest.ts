@@ -12,6 +12,7 @@ import type {
   SharedAppLanguage,
   SharedImageAttachment,
   SharedIncomingMessage,
+  SharedResponseStyle,
 } from "../shared/celeaiPrompt";
 import {
   CALCULATE_TOOL_DECLARATION,
@@ -152,6 +153,8 @@ async function callBackendChatOnce(params: {
   history: SharedIncomingMessage[];
   language: SharedAppLanguage;
   image?: SharedImageAttachment | null;
+  customInstructions?: string;
+  responseStyle?: SharedResponseStyle;
   signal: AbortSignal;
 }): Promise<string> {
   const res = await fetch("/api/chat", {
@@ -162,6 +165,8 @@ async function callBackendChatOnce(params: {
       history: params.history,
       language: params.language,
       image: params.image ?? null,
+      customInstructions: params.customInstructions ?? "",
+      responseStyle: params.responseStyle ?? "mid",
     }),
     signal: params.signal,
   });
@@ -187,6 +192,8 @@ async function callBackendChat(params: {
   history: SharedIncomingMessage[];
   language: SharedAppLanguage;
   image?: SharedImageAttachment | null;
+  customInstructions?: string;
+  responseStyle?: SharedResponseStyle;
   signal: AbortSignal;
 }): Promise<string> {
   try {
@@ -335,11 +342,16 @@ async function callSdkNonStreaming(params: {
   history: SharedIncomingMessage[];
   language: SharedAppLanguage;
   image?: SharedImageAttachment | null;
+  customInstructions?: string;
+  responseStyle?: SharedResponseStyle;
   signal: AbortSignal;
 }): Promise<string> {
   const ai = new GoogleGenAI({ apiKey: params.apiKey });
   const contents = buildContents(params.history, params.prompt, params.image) as Content[];
-  const systemInstruction = buildSystemInstruction(params.language);
+  const systemInstruction = buildSystemInstruction(params.language, {
+    customInstructions: params.customInstructions,
+    responseStyle: params.responseStyle,
+  });
 
   return runWithGeminiRetry(async (model, attemptTimeoutMs) => {
     if (params.signal.aborted) {
@@ -371,6 +383,8 @@ export async function askGemini(params: {
   history: SharedIncomingMessage[];
   language: SharedAppLanguage;
   image?: SharedImageAttachment | null;
+  customInstructions?: string;
+  responseStyle?: SharedResponseStyle;
   signal: AbortSignal;
 }): Promise<string> {
   const apiKey = getClientGeminiApiKey();
@@ -389,7 +403,10 @@ export async function askGemini(params: {
 
   // 3. Direct non-streaming REST fetch with exponential retry & model fallback, plus SDK fallback.
   const contents = buildContents(params.history, params.prompt, params.image);
-  const systemInstruction = buildSystemInstruction(params.language);
+  const systemInstruction = buildSystemInstruction(params.language, {
+    customInstructions: params.customInstructions,
+    responseStyle: params.responseStyle,
+  });
 
   try {
     return await runWithGeminiRetry(
@@ -420,6 +437,8 @@ export async function askGemini(params: {
     history: params.history,
     language: params.language,
     image: params.image,
+    customInstructions: params.customInstructions,
+    responseStyle: params.responseStyle,
     signal: params.signal,
   });
 }

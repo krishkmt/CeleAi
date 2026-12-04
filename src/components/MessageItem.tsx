@@ -2,8 +2,7 @@ import { useState } from "react";
 import { AlertCircle, Check, Copy, RotateCcw, Volume2, VolumeX } from "lucide-react";
 import type { TranslationBundle } from "../i18n/translations";
 import type { Message } from "../types/chat";
-import { copyTextToClipboard, formatTime } from "../utils/storage";
-import { BrandMark } from "./BrandMark";
+import { copyTextToClipboard } from "../utils/storage";
 import { MarkdownAnswer } from "./MarkdownAnswer";
 
 interface MessageItemProps {
@@ -33,20 +32,20 @@ export function MessageItem({
     const ok = await copyTextToClipboard(message.text);
     if (ok) {
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
+      window.setTimeout(() => setCopied(false), 1800);
     }
   };
 
   if (message.role === "user") {
     return (
-      <div className="flex justify-end">
-        <div className="max-w-[88%] sm:max-w-[78%] space-y-2.5 rounded-2xl rounded-br-md border border-slate-200 bg-white px-4 py-3 text-[15.5px] leading-relaxed text-slate-950 shadow-xs dark:border-white/[0.12] dark:bg-[#111317] dark:text-[#F4F6FA] dark:shadow-none">
+      <div className="aura-msg-in flex justify-end">
+        <div className="max-w-[88%] sm:max-w-[78%] space-y-2 rounded-[22px_22px_4px_22px] border border-[var(--line)] bg-[var(--glass)] px-4 py-2.5 text-[length:var(--chat-font-size)] leading-relaxed text-[var(--ink)] backdrop-blur-md">
           {message.imageDataUrl && (
             <img
               src={message.imageDataUrl}
               alt="Uploaded attachment"
               referrerPolicy="no-referrer"
-              className="max-h-64 w-auto rounded-xl border border-slate-200 object-contain dark:border-white/[0.1]"
+              className="max-h-64 w-auto rounded-2xl border border-[var(--line)] object-contain"
             />
           )}
           {message.text && <p className="whitespace-pre-wrap break-words">{message.text}</p>}
@@ -56,35 +55,18 @@ export function MessageItem({
   }
 
   return (
-    <article className="w-full rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs dark:border-white/[0.1] dark:bg-[#090A0C] dark:shadow-none">
-      {/* Unboxed Header Line */}
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <BrandMark className="h-5 w-5 shrink-0" />
-          <span className="font-[family-name:var(--font-display)] text-sm font-semibold text-slate-950 dark:text-white">
-            {t.appName}
-          </span>
-          <span aria-hidden="true" className="text-xs text-slate-400 dark:text-[#6B7385]">
-            ·
-          </span>
-          <span className="text-xs text-slate-500 dark:text-[#8E97A8] tabular-nums">
-            {formatTime(message.createdAt)}
-          </span>
-        </div>
-      </div>
-
-      {/* Answer Content */}
+    <article className="aura-msg-in group self-start max-w-[92%] sm:max-w-[88%] aura-assistant-prose">
       {message.isError ? (
-        <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800 dark:border-[#D94E4E]/35 dark:bg-[#19090B] dark:text-[#F7B7B7]">
+        <div className="rounded-2xl border border-red-400/35 bg-red-500/10 p-3.5 text-sm text-[var(--ink)] backdrop-blur-md">
           <div className="flex items-start gap-2.5">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-[#F27979]" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
             <div className="flex-1 space-y-2.5">
               <p className="leading-relaxed">{message.text}</p>
               {onRetry && (
                 <button
                   type="button"
                   onClick={onRetry}
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-900 transition-colors hover:bg-red-100 dark:border-white/[0.14] dark:bg-[#111317] dark:text-white dark:hover:bg-white/[0.08]"
+                  className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--glass)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink)] transition-colors hover:bg-[var(--panel)]"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
                   <span>{t.tryAgain}</span>
@@ -94,16 +76,10 @@ export function MessageItem({
           </div>
         </div>
       ) : isStreaming && !message.text ? (
-        <div
-          className="flex items-center gap-2 py-2 text-sm text-slate-600 dark:text-[#9BA3B4]"
-          aria-live="polite"
-        >
-          <span>{t.thinkingLabel}</span>
-          <span className="inline-flex gap-1" aria-hidden="true">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#B4690E] dark:bg-[#E8B059] animate-bounce [animation-delay:0ms]" />
-            <span className="h-1.5 w-1.5 rounded-full bg-[#B4690E] dark:bg-[#E8B059] animate-bounce [animation-delay:150ms]" />
-            <span className="h-1.5 w-1.5 rounded-full bg-[#B4690E] dark:bg-[#E8B059] animate-bounce [animation-delay:300ms]" />
-          </span>
+        <div className="aura-dots" aria-live="polite" aria-label={t.thinkingLabel}>
+          <s />
+          <s />
+          <s />
         </div>
       ) : (
         <MarkdownAnswer
@@ -113,28 +89,25 @@ export function MessageItem({
         />
       )}
 
-      {/* Copy, Read Aloud & Regenerate Action Bar */}
       {!message.isError && message.text && !isStreaming && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200 pt-3 dark:border-white/[0.08]">
+        <div
+          className={`mt-1.5 -ml-1.5 flex items-center gap-0.5 transition-opacity duration-200 ${
+            isLastAssistant || isSpeaking || copied
+              ? "opacity-100"
+              : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
+          }`}
+        >
           <button
             type="button"
             onClick={handleCopy}
-            className={`inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-              copied
-                ? "border-[#B4690E]/45 bg-[#B4690E]/10 text-[#9A580A] dark:border-[#E8B059]/45 dark:bg-[#E8B059]/12 dark:text-[#F6D393]"
-                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-white/[0.1] dark:bg-[#111317] dark:text-[#D5DBE5] dark:hover:border-white/[0.2] dark:hover:bg-[#181B21] dark:hover:text-white"
-            }`}
+            title={copied ? t.copied : t.copyAnswer}
+            aria-label={copied ? t.copied : t.copyAnswer}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--glass)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--h1)]"
           >
             {copied ? (
-              <>
-                <Check className="h-3.5 w-3.5 text-[#9A580A] dark:text-[#E8B059]" />
-                <span>{t.copied}</span>
-              </>
+              <Check className="h-3.5 w-3.5 text-[var(--h2)]" />
             ) : (
-              <>
-                <Copy className="h-3.5 w-3.5" />
-                <span>{t.copyAnswer}</span>
-              </>
+              <Copy className="h-3.5 w-3.5" />
             )}
           </button>
 
@@ -142,22 +115,16 @@ export function MessageItem({
             type="button"
             onClick={() => onToggleSpeak(message)}
             aria-pressed={isSpeaking}
-            className={`inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap ${
-              isSpeaking
-                ? "border-[#B4690E]/45 bg-[#B4690E]/10 text-[#9A580A] dark:border-[#E8B059]/45 dark:bg-[#E8B059]/12 dark:text-[#F6D393]"
-                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 hover:bg-slate-100 hover:text-slate-950 dark:border-white/[0.1] dark:bg-[#111317] dark:text-[#D5DBE5] dark:hover:border-white/[0.2] dark:hover:bg-[#181B21] dark:hover:text-white"
+            title={isSpeaking ? t.stopReading : t.readAloud}
+            aria-label={isSpeaking ? t.stopReading : t.readAloud}
+            className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-[var(--glass)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--h1)] ${
+              isSpeaking ? "bg-[var(--glass)] text-[var(--h3)]" : "text-[var(--muted)]"
             }`}
           >
             {isSpeaking ? (
-              <>
-                <VolumeX className="h-3.5 w-3.5 text-[#9A580A] dark:text-[#E8B059]" />
-                <span>{t.stopReading}</span>
-              </>
+              <VolumeX className="h-3.5 w-3.5" />
             ) : (
-              <>
-                <Volume2 className="h-3.5 w-3.5" />
-                <span>{t.readAloud}</span>
-              </>
+              <Volume2 className="h-3.5 w-3.5" />
             )}
           </button>
 
@@ -165,10 +132,11 @@ export function MessageItem({
             <button
               type="button"
               onClick={onRegenerate}
-              className="inline-flex min-h-[40px] sm:min-h-[44px] items-center gap-2 rounded-xl border border-transparent px-3 py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:text-[#9AA3B2] dark:hover:bg-white/[0.06] dark:hover:text-white whitespace-nowrap"
+              title={t.regenerate}
+              aria-label={t.regenerate}
+              className="flex h-8 w-8 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--glass)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--h1)]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              <span>{t.regenerate}</span>
             </button>
           )}
         </div>

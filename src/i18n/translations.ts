@@ -25,6 +25,10 @@ export interface TranslationBundle {
   hideSidebar: string;
   emptyHeadline: string;
   emptySubtitle: string;
+  moodCalm: string;
+  moodSad: string;
+  moodHappy: string;
+  moodAngry: string;
   thinkingLabel: string;
   copyAnswer: string;
   copyCode: string;
@@ -57,27 +61,60 @@ export interface TranslationBundle {
   defaultChatTitle: string;
   imageChatTitle: string;
   settingsTitle: string;
-  settingsSubtitle: string;
-  tabPreferences: string;
-  tabTerms: string;
+  settingsBackLabel: string;
+  sectionGeneral: string;
   themeLabel: string;
-  themeDescription: string;
+  themeAuto: string;
+  themeDark: string;
+  themeLight: string;
   darkMode: string;
   lightMode: string;
   languageLabel: string;
-  languageDescription: string;
-  autoVoiceLabel: string;
-  autoVoiceDescription: string;
+  fontSizeLabel: string;
+  fontSmall: string;
+  fontNormal: string;
+  fontLarge: string;
+  fontPreviewText: string;
+  sectionChat: string;
+  chatHistoryLabel: string;
+  chatCountSingle: string;
+  chatCountPlural: string;
+  chatCountZero: string;
+  viewChatsBtn: string;
+  clearAllChatsTitle: string;
+  clearAllChatsSubtitle: string;
+  clearBtn: string;
+  confirmDeleteTitle: string;
+  confirmDeleteSubtitle: string;
+  confirmNo: string;
+  confirmYes: string;
+  readAloudTitle: string;
+  readAloudSubtitle: string;
+  voiceInputTitle: string;
+  voiceInputSubtitle: string;
+  sectionBehavior: string;
+  customInstructionsTitle: string;
+  customInstructionsSubtitle: string;
+  customInstructionsPlaceholder: string;
+  responseStyleLabel: string;
+  styleShort: string;
+  styleMid: string;
+  styleLong: string;
+  memoryTitle: string;
+  memorySubtitle: string;
+  toastSaved: string;
+  toastInstructionsSaved: string;
+  toastCleared: string;
+  toastNoChats: string;
+  settingsFooterNote: string;
+  madeByKrish: string;
   languageOptions: Record<AppLanguage, { label: string; native: string }>;
-  termsTitle: string;
-  termsIntro: string;
-  termsPoints: Array<{ title: string; body: string }>;
   starters: PromptStarter[];
 }
 
 export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
   english: {
-    appName: "CeleAI",
+    appName: "CeleAi",
     newChat: "New Chat",
     settings: "Settings",
     searchPlaceholder: "Search chat history...",
@@ -99,10 +136,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     closeHistory: "Close chat history",
     showSidebar: "Show sidebar",
     hideSidebar: "Hide sidebar",
-    emptyHeadline: "Ask anything, learn step-by-step.",
+    emptyHeadline: "Ask anything, explore every thought.",
     emptySubtitle:
-      "Clear, polite, and structured answers for questions, study doubts, images, and everyday tasks — with no daily limits.",
-    thinkingLabel: "Preparing step-by-step answer...",
+      "Your thinking companion for deep chats, study doubts, math, images, and everyday ideas.",
+    moodCalm: "listening…",
+    moodSad: "here with you, listening",
+    moodHappy: "happy for you",
+    moodAngry: "take a breath, I'm here",
+    thinkingLabel: "Thinking...",
     copyAnswer: "Copy answer",
     copyCode: "Copy",
     copied: "Copied",
@@ -111,8 +152,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     regenerate: "Regenerate",
     tryAgain: "Try again",
     latestButton: "Latest",
-    inputPlaceholder: "Ask CeleAI anything...",
-    inputAriaLabel: "Ask CeleAI a question",
+    inputPlaceholder: "Speak your mind…",
+    inputAriaLabel: "Ask CeleAi a question",
     attachImageLabel: "Upload image or take photo",
     removeImageLabel: "Remove attached image",
     imageAttachedDefaultPrompt: "Please examine this image and solve or explain it step-by-step.",
@@ -121,7 +162,8 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     micStopLabel: "Stop listening",
     listeningLabel: "Listening...",
     micUnsupportedError: "Voice input is not supported in this browser. Please type your question.",
-    micPermissionError: "Microphone permission was denied. Please allow microphone access to use voice input.",
+    micPermissionError:
+      "Microphone permission was denied. Please allow microphone access to use voice input.",
     ttsUnsupportedError: "Text-to-speech is not supported in this browser.",
     sendLabel: "Send",
     stopLabel: "Stop",
@@ -134,42 +176,58 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     defaultChatTitle: "New Chat",
     imageChatTitle: "Image Question",
     settingsTitle: "Settings",
-    settingsSubtitle: "Customize theme, language, voice output, and review terms.",
-    tabPreferences: "Preferences",
-    tabTerms: "Terms & Privacy",
-    themeLabel: "Appearance (Theme)",
-    themeDescription: "Switch between Pure Black Dark mode and crisp Light mode.",
+    settingsBackLabel: "Back",
+    sectionGeneral: "General",
+    themeLabel: "Theme",
+    themeAuto: "Auto",
+    themeDark: "Dark",
+    themeLight: "Light",
     darkMode: "Dark Mode",
     lightMode: "Light Mode",
     languageLabel: "Language",
-    languageDescription: "Applies across interface terms and CeleAI responses.",
-    autoVoiceLabel: "Auto-Voice Response",
-    autoVoiceDescription: "Automatically read CeleAI answers aloud when they finish.",
+    fontSizeLabel: "Font size",
+    fontSmall: "Small",
+    fontNormal: "Normal",
+    fontLarge: "Large",
+    fontPreviewText: "Here is how your chat replies will look. Try changing the size above.",
+    sectionChat: "Chat",
+    chatHistoryLabel: "Chat history",
+    chatCountSingle: "chat saved on this device",
+    chatCountPlural: "chats saved on this device",
+    chatCountZero: "No chats saved yet",
+    viewChatsBtn: "View",
+    clearAllChatsTitle: "Clear all chats",
+    clearAllChatsSubtitle: "All history will be removed from this device",
+    clearBtn: "Clear",
+    confirmDeleteTitle: "Delete everything?",
+    confirmDeleteSubtitle: "This cannot be undone",
+    confirmNo: "No",
+    confirmYes: "Yes",
+    readAloudTitle: "Read aloud",
+    readAloudSubtitle: "Automatically speak CeleAi replies aloud",
+    voiceInputTitle: "Voice input",
+    voiceInputSubtitle: "Use microphone dictation in the composer",
+    sectionBehavior: "Conversation behavior",
+    customInstructionsTitle: "Custom instructions",
+    customInstructionsSubtitle: "Tell CeleAi how you prefer to talk",
+    customInstructionsPlaceholder: "e.g., Keep replies short and direct",
+    responseStyleLabel: "Response style",
+    styleShort: "Short",
+    styleMid: "Balanced",
+    styleLong: "Detail",
+    memoryTitle: "Memory",
+    memorySubtitle: "Remember earlier messages in the conversation",
+    toastSaved: "Saved",
+    toastInstructionsSaved: "Instructions saved",
+    toastCleared: "All chats cleared",
+    toastNoChats: "No chats yet",
+    settingsFooterNote: "Everything stays right on your device.",
+    madeByKrish: "Made by Krish",
     languageOptions: {
       english: { label: "English", native: "English (Default)" },
       hinglish: { label: "Hinglish", native: "Roman Hindi + English" },
       hindi: { label: "Hindi", native: "हिन्दी" },
     },
-    termsTitle: "CeleAI Terms & Privacy",
-    termsIntro: "Review these simple terms and usage guidelines for CeleAI:",
-    termsPoints: [
-      {
-        title: "1. Unlimited Questions, Zero Daily Caps",
-        body: "Ask as many questions as you want without daily message limits or artificial restrictions.",
-      },
-      {
-        title: "2. Local Chat History Privacy",
-        body: "Your conversations and preferences are stored locally in your browser. You can delete individual chats or clear all history anytime.",
-      },
-      {
-        title: "3. Answer Verification",
-        body: "CeleAI strives for clear, step-by-step guidance. Always double-check critical medical, legal, or major financial decisions with a qualified expert.",
-      },
-      {
-        title: "4. Responsible Use",
-        body: "Use CeleAI for learning, coding, document understanding, productivity, and everyday problem-solving.",
-      },
-    ],
     starters: [
       {
         id: "tech",
@@ -202,7 +260,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     ],
   },
   hinglish: {
-    appName: "CeleAI",
+    appName: "CeleAi",
     newChat: "Naya Chat",
     settings: "Settings",
     searchPlaceholder: "Chat history search karein...",
@@ -224,10 +282,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     closeHistory: "Chat history band karein",
     showSidebar: "Sidebar dikhayein",
     hideSidebar: "Sidebar chhupayein",
-    emptyHeadline: "Kuch bhi poochhein, step-by-step samjhein.",
+    emptyHeadline: "Kuch bhi poochho, khul ke baat karo.",
     emptySubtitle:
-      "Simple aur polite Hinglish mein clear jawab — study doubts, images, coding ya daily sawaalon ke liye, bina kisi daily limit ke.",
-    thinkingLabel: "Step-by-step jawab taiyaar ho raha hai...",
+      "Dil ki baat, random ideas, study doubts, maths ya images — har mood aur har sawaal ke liye saath.",
+    moodCalm: "sun raha hoon…",
+    moodSad: "saath hoon, sun raha hoon",
+    moodHappy: "khush hoon tere liye",
+    moodAngry: "shaant reh, main hoon",
+    thinkingLabel: "Soch raha hoon...",
     copyAnswer: "Jawab copy karein",
     copyCode: "Copy",
     copied: "Copied",
@@ -236,17 +298,20 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     regenerate: "Dobara likhein",
     tryAgain: "Phir try karein",
     latestButton: "Latest",
-    inputPlaceholder: "CeleAI se apna sawaal poochhein...",
-    inputAriaLabel: "CeleAI se apna sawaal poochhein",
+    inputPlaceholder: "Dil ki baat bol…",
+    inputAriaLabel: "CeleAi se apna sawaal poochhein",
     attachImageLabel: "Image upload karein ya photo khinchein",
     removeImageLabel: "Attached image hatayein",
-    imageAttachedDefaultPrompt: "Please is image ko dhyan se dekhein aur step-by-step solve ya explain karein.",
+    imageAttachedDefaultPrompt:
+      "Please is image ko dhyan se dekhein aur step-by-step solve ya explain karein.",
     imageReadError: "Image process nahi ho payi. Please koi doosri image try karein.",
     micStartLabel: "Bolkar sawaal poochhein",
     micStopLabel: "Recording rokein",
     listeningLabel: "Sun rahe hain...",
-    micUnsupportedError: "Is browser mein voice input supported nahi hai. Please type karke poochhein.",
-    micPermissionError: "Microphone permission nahi mili. Voice input ke liye microphone access allow karein.",
+    micUnsupportedError:
+      "Is browser mein voice input supported nahi hai. Please type karke poochhein.",
+    micPermissionError:
+      "Microphone permission nahi mili. Voice input ke liye microphone access allow karein.",
     ttsUnsupportedError: "Is browser mein Text-to-Speech supported nahi hai.",
     sendLabel: "Bhejein",
     stopLabel: "Rokein",
@@ -259,42 +324,58 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     defaultChatTitle: "Naya Chat",
     imageChatTitle: "Image Doubt",
     settingsTitle: "Settings",
-    settingsSubtitle: "Apne hisaab se theme, language, voice aur terms dekhein.",
-    tabPreferences: "Preferences",
-    tabTerms: "Terms & Privacy",
-    themeLabel: "Appearance (Theme)",
-    themeDescription: "Pure black Dark mode ya clean Light mode chunein.",
+    settingsBackLabel: "Wapas",
+    sectionGeneral: "General",
+    themeLabel: "Theme",
+    themeAuto: "Auto",
+    themeDark: "Dark",
+    themeLight: "Light",
     darkMode: "Dark Mode",
     lightMode: "Light Mode",
-    languageLabel: "Language (Bhasha)",
-    languageDescription: "Har jagah UI terms aur CeleAI ke jawab ki bhasha chunein.",
-    autoVoiceLabel: "Auto-Voice Response",
-    autoVoiceDescription: "Jawab complete hone par CeleAI apne aap bolkar sunaye.",
+    languageLabel: "Language",
+    fontSizeLabel: "Font size",
+    fontSmall: "Chhota",
+    fontNormal: "Normal",
+    fontLarge: "Bada",
+    fontPreviewText: "Abe yaar, aise dikhega tera chat text. Size badal ke dekh le.",
+    sectionChat: "Chat",
+    chatHistoryLabel: "Chat history",
+    chatCountSingle: "chat saved on this device",
+    chatCountPlural: "chats saved on this device",
+    chatCountZero: "Koi chat nahi hai",
+    viewChatsBtn: "Dekho",
+    clearAllChatsTitle: "Clear all chats",
+    clearAllChatsSubtitle: "Sab history is device se hat jayegi",
+    clearBtn: "Clear",
+    confirmDeleteTitle: "Pakka delete karu?",
+    confirmDeleteSubtitle: "Ye wapas nahi aayega",
+    confirmNo: "Nahi",
+    confirmYes: "Haan",
+    readAloudTitle: "Read aloud",
+    readAloudSubtitle: "CeleAi ke jawab bolke sunaye",
+    voiceInputTitle: "Voice input",
+    voiceInputSubtitle: "Mic se bolke type kare",
+    sectionBehavior: "CeleAi behavior",
+    customInstructionsTitle: "Custom instructions",
+    customInstructionsSubtitle: "CeleAi ko batao tumse kaise baat kare",
+    customInstructionsPlaceholder: "Jaise: Mujhse Hinglish mein baat kar, short jawab de",
+    responseStyleLabel: "Response style",
+    styleShort: "Short",
+    styleMid: "Balanced",
+    styleLong: "Detail",
+    memoryTitle: "Memory",
+    memorySubtitle: "CeleAi tumhari baatein yaad rakhega",
+    toastSaved: "Save ho gaya",
+    toastInstructionsSaved: "Instructions save ho gayi",
+    toastCleared: "Saari chats clear ho gayi",
+    toastNoChats: "Abhi koi chat nahi",
+    settingsFooterNote: "Sab kuch tere device mein hi rehta hai.",
+    madeByKrish: "Made by Krish",
     languageOptions: {
       english: { label: "English", native: "English" },
       hinglish: { label: "Hinglish", native: "Simple Roman Hindi + English" },
       hindi: { label: "Hindi", native: "हिन्दी" },
     },
-    termsTitle: "CeleAI Terms & Privacy",
-    termsIntro: "CeleAI use karne se pehle ye simple terms aur rules padh lein:",
-    termsPoints: [
-      {
-        title: "1. Unlimited Sawaal, Zero Daily Limit",
-        body: "Aap bina kisi daily message cap ya artificial limit ke jitne chahein utne sawaal poochh sakte hain.",
-      },
-      {
-        title: "2. Local Chat History Privacy",
-        body: "Aapki saari chats aur settings aapke apne device ke browser storage mein save hoti hain. Aap jab chahein history delete ya clear kar sakte hain.",
-      },
-      {
-        title: "3. AI Jawab aur Accuracy",
-        body: "CeleAI step-by-step aur helpful jawab deta hai, lekin medical, legal ya bade financial decisions ke liye zaroori facts verify zaroor karein.",
-      },
-      {
-        title: "4. Responsible Use",
-        body: "App ka istemaal learning, coding, document samajhne aur safe general help ke liye karein.",
-      },
-    ],
     starters: [
       {
         id: "tech",
@@ -327,7 +408,7 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     ],
   },
   hindi: {
-    appName: "CeleAI",
+    appName: "CeleAi",
     newChat: "नया चैट",
     settings: "सेटिंग्स",
     searchPlaceholder: "चैट इतिहास खोजें...",
@@ -349,10 +430,14 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     closeHistory: "चैट इतिहास बंद करें",
     showSidebar: "साइडबार दिखाएँ",
     hideSidebar: "साइडबार छिपाएँ",
-    emptyHeadline: "कुछ भी पूछें, और हर जवाब चरण-दर-चरण समझें।",
+    emptyHeadline: "कुछ भी पूछें, खुलकर बात करें।",
     emptySubtitle:
-      "सरल और विनम्र हिन्दी में स्पष्ट उत्तर — पढ़ाई, छवि विश्लेषण, कोडिंग या दैनिक सवालों के लिए, बिना किसी दैनिक सीमा के।",
-    thinkingLabel: "चरण-दर-चरण उत्तर तैयार हो रहा है...",
+      "दिल की बात, नए विचार, पढ़ाई के सवाल, गणित या छवियाँ — हर मूड और हर सवाल के लिए आपका साथी।",
+    moodCalm: "सुन रहा हूँ…",
+    moodSad: "साथ हूँ, सुन रहा हूँ",
+    moodHappy: "तुम्हारे लिए खुश हूँ",
+    moodAngry: "शांत रहो, मैं हूँ",
+    thinkingLabel: "सोच रहा हूँ...",
     copyAnswer: "उत्तर कॉपी करें",
     copyCode: "कॉपी",
     copied: "कॉपी हो गया",
@@ -361,11 +446,12 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     regenerate: "फिर से लिखें",
     tryAgain: "पुनः प्रयास करें",
     latestButton: "नवीनतम",
-    inputPlaceholder: "CeleAI से अपना सवाल पूछें...",
-    inputAriaLabel: "CeleAI से अपना सवाल पूछें",
+    inputPlaceholder: "दिल की बात बोलो…",
+    inputAriaLabel: "CeleAi से अपना सवाल पूछें",
     attachImageLabel: "छवि अपलोड करें या फ़ोटो लें",
     removeImageLabel: "संलग्न छवि हटाएँ",
-    imageAttachedDefaultPrompt: "कृपया इस छवि को ध्यान से देखें और चरण-दर-चरण हल या व्याख्या करें।",
+    imageAttachedDefaultPrompt:
+      "कृपया इस छवि को ध्यान से देखें और चरण-दर-चरण हल या व्याख्या करें।",
     imageReadError: "छवि प्रोसेस नहीं हो पाई। कृपया कोई दूसरी छवि चुनें।",
     micStartLabel: "बोलकर सवाल पूछें",
     micStopLabel: "सुनना बंद करें",
@@ -384,42 +470,58 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     defaultChatTitle: "नया चैट",
     imageChatTitle: "छवि प्रश्न",
     settingsTitle: "सेटिंग्स",
-    settingsSubtitle: "अपनी पसंद की थीम, भाषा, वॉयस और नियम देखें।",
-    tabPreferences: "पसंद",
-    tabTerms: "नियम और गोपनीयता",
-    themeLabel: "थीम (दिखावट)",
-    themeDescription: "शुद्ध काला डार्क मोड या साफ़ लाइट मोड चुनें।",
+    settingsBackLabel: "वापस",
+    sectionGeneral: "सामान्य",
+    themeLabel: "थीम",
+    themeAuto: "ऑटो",
+    themeDark: "डार्क",
+    themeLight: "लाइट",
     darkMode: "डार्क मोड",
     lightMode: "लाइट मोड",
     languageLabel: "भाषा",
-    languageDescription: "ऐप के सभी शब्द और CeleAI के जवाब की भाषा चुनें।",
-    autoVoiceLabel: "ऑटो-वॉयस उत्तर",
-    autoVoiceDescription: "उत्तर पूरा होने पर CeleAI अपने आप बोलकर सुनाए।",
+    fontSizeLabel: "फ़ॉन्ट आकार",
+    fontSmall: "छोटा",
+    fontNormal: "सामान्य",
+    fontLarge: "बड़ा",
+    fontPreviewText: "देखो, तुम्हारी चैट का टेक्स्ट ऐसा दिखेगा। ऊपर से आकार बदलकर देखो।",
+    sectionChat: "चैट",
+    chatHistoryLabel: "चैट इतिहास",
+    chatCountSingle: "चैट इस डिवाइस पर सहेजी गई है",
+    chatCountPlural: "चैट इस डिवाइस पर सहेजी गई हैं",
+    chatCountZero: "अभी कोई चैट नहीं है",
+    viewChatsBtn: "देखें",
+    clearAllChatsTitle: "सभी चैट साफ़ करें",
+    clearAllChatsSubtitle: "इस डिवाइस से सारा इतिहास हट जाएगा",
+    clearBtn: "साफ़ करें",
+    confirmDeleteTitle: "पक्का हटाएँ?",
+    confirmDeleteSubtitle: "यह वापस नहीं आएगा",
+    confirmNo: "नहीं",
+    confirmYes: "हाँ",
+    readAloudTitle: "बोलकर सुनाएँ",
+    readAloudSubtitle: "CeleAi के जवाब अपने आप बोलकर सुनाए",
+    voiceInputTitle: "वॉयस इनपुट",
+    voiceInputSubtitle: "माइक से बोलकर टाइप करें",
+    sectionBehavior: "बातचीत का तरीका",
+    customInstructionsTitle: "कस्टम निर्देश",
+    customInstructionsSubtitle: "CeleAi को बताएँ कि आपसे कैसे बात करनी है",
+    customInstructionsPlaceholder: "जैसे: मुझसे सरल हिन्दी में बात करो, छोटे जवाब दो",
+    responseStyleLabel: "जवाब की लंबाई",
+    styleShort: "छोटा",
+    styleMid: "संतुलित",
+    styleLong: "विस्तार",
+    memoryTitle: "मेमोरी",
+    memorySubtitle: "बातचीत में पुरानी बातें याद रखेगा",
+    toastSaved: "सेव हो गया",
+    toastInstructionsSaved: "निर्देश सेव हो गए",
+    toastCleared: "सभी चैट साफ़ हो गईं",
+    toastNoChats: "अभी कोई चैट नहीं है",
+    settingsFooterNote: "सब कुछ आपके डिवाइस में ही सुरक्षित रहता है।",
+    madeByKrish: "Made by Krish",
     languageOptions: {
       english: { label: "English", native: "English" },
       hinglish: { label: "Hinglish", native: "रोमन हिन्दी + अंग्रेज़ी" },
       hindi: { label: "Hindi", native: "हिन्दी" },
     },
-    termsTitle: "CeleAI नियम और गोपनीयता",
-    termsIntro: "CeleAI का उपयोग करने से पहले ये सरल नियम पढ़ें:",
-    termsPoints: [
-      {
-        title: "1. असीमित सवाल, कोई दैनिक सीमा नहीं",
-        body: "आप बिना किसी दैनिक संदेश सीमा के जितने चाहें उतने सवाल पूछ सकते हैं।",
-      },
-      {
-        title: "2. स्थानीय चैट इतिहास और गोपनीयता",
-        body: "आपकी चैट और सेटिंग्स आपके अपने ब्राउज़र में सहेजी जाती हैं। आप जब चाहें इतिहास हटा सकते हैं।",
-      },
-      {
-        title: "3. उत्तर की पुष्टि",
-        body: "CeleAI स्पष्ट और चरण-दर-चरण जानकारी देता है, लेकिन चिकित्सा, कानूनी या बड़े वित्तीय फैसलों से पहले विशेषज्ञ से पुष्टि अवश्य करें।",
-      },
-      {
-        title: "4. सुरक्षित और सही उपयोग",
-        body: "कृपया इस सहायक का उपयोग सीखने, कोडिंग, दस्तावेज़ समझने और सकारात्मक सहायता के लिए करें।",
-      },
-    ],
     starters: [
       {
         id: "tech",

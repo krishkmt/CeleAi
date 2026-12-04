@@ -13,6 +13,8 @@ import type {
   SharedAppLanguage,
   SharedImageAttachment,
   SharedIncomingMessage,
+  SharedResponseStyle,
+  SystemInstructionOptions,
 } from "../src/shared/celeaiPrompt.ts";
 import { runSdkWithMathTool } from "../src/shared/mathTool.ts";
 
@@ -25,6 +27,8 @@ interface ChatRequestBody {
   history?: SharedIncomingMessage[];
   language?: SharedAppLanguage;
   image?: SharedImageAttachment | null;
+  customInstructions?: string;
+  responseStyle?: SharedResponseStyle;
 }
 
 async function readJsonBody(req: VercelRequest): Promise<ChatRequestBody> {
@@ -68,13 +72,14 @@ async function generateSingleAttempt(
   model: string,
   contents: Content[],
   language: SharedAppLanguage,
-  attemptTimeoutMs: number
+  attemptTimeoutMs: number,
+  options?: SystemInstructionOptions
 ): Promise<string> {
   return runSdkWithMathTool({
     ai,
     model,
     contents,
-    systemInstruction: buildSystemInstruction(language),
+    systemInstruction: buildSystemInstruction(language, options),
     attemptTimeoutMs,
   });
 }
@@ -82,10 +87,11 @@ async function generateSingleAttempt(
 async function generateWithTimeout(
   ai: GoogleGenAI,
   contents: Content[],
-  language: SharedAppLanguage
+  language: SharedAppLanguage,
+  options?: SystemInstructionOptions
 ): Promise<string> {
   return runWithGeminiRetry((model, attemptTimeoutMs) =>
-    generateSingleAttempt(ai, model, contents, language, attemptTimeoutMs)
+    generateSingleAttempt(ai, model, contents, language, attemptTimeoutMs, options)
   );
 }
 
@@ -119,11 +125,18 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
   }
 
   const prompt = rawMessage || getDefaultImagePrompt(language);
+  const responseStyle: SharedResponseStyle =
+    body.responseStyle === "short" || body.responseStyle === "long" ? body.responseStyle : "mid";
+  const customInstructions =
+    typeof body.customInstructions === "string" ? body.customInstructions : "";
 
   try {
     const ai = getGeminiClient();
     const contents = buildContents(body.history, prompt, body.image) as Content[];
-    const text = await generateWithTimeout(ai, contents, language);
+    const text = await generateWithTimeout(ai, contents, language, {
+      customInstructions,
+      responseStyle,
+    });
     res.statusCode = 200;
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ text }));

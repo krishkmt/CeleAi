@@ -1,5 +1,11 @@
 import type { TranslationBundle } from "../i18n/translations";
-import type { AppLanguage, ChatSession, ThemeMode } from "../types/chat";
+import type {
+  AppLanguage,
+  ChatSession,
+  FontSizeOption,
+  ResponseStyle,
+  ThemeMode,
+} from "../types/chat";
 
 const CHATS_STORAGE_KEY = "celeai_chats_v1";
 const ACTIVE_CHAT_STORAGE_KEY = "celeai_active_chat_v1";
@@ -8,6 +14,11 @@ const LEGACY_ACTIVE_KEY = "calestia_active_chat_v1";
 const THEME_STORAGE_KEY = "celeai_theme_v1";
 const LANGUAGE_STORAGE_KEY = "celeai_lang_v1";
 const AUTO_VOICE_STORAGE_KEY = "celeai_autovoice_v1";
+const FONT_SIZE_STORAGE_KEY = "celeai_fontsize_v1";
+const VOICE_INPUT_STORAGE_KEY = "celeai_voiceinput_v1";
+const CUSTOM_INSTRUCTIONS_KEY = "celeai_custom_inst_v1";
+const RESPONSE_STYLE_KEY = "celeai_response_style_v1";
+const MEMORY_ENABLED_KEY = "celeai_memory_v1";
 
 export function createId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -92,7 +103,10 @@ export function saveActiveChatId(chatId: string | null): void {
 export function loadTheme(): ThemeMode {
   try {
     const val = localStorage.getItem(THEME_STORAGE_KEY);
-    return val === "light" ? "light" : "dark";
+    if (val === "light" || val === "system" || val === "dark") {
+      return val;
+    }
+    return "dark";
   } catch {
     return "dark";
   }
@@ -137,6 +151,92 @@ export function loadAutoVoice(): boolean {
 export function saveAutoVoice(enabled: boolean): void {
   try {
     localStorage.setItem(AUTO_VOICE_STORAGE_KEY, enabled ? "true" : "false");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadFontSize(): FontSizeOption {
+  try {
+    const val = localStorage.getItem(FONT_SIZE_STORAGE_KEY);
+    if (val === "14" || val === "16" || val === "18") return val;
+    return "16";
+  } catch {
+    return "16";
+  }
+}
+
+export function saveFontSize(size: FontSizeOption): void {
+  try {
+    localStorage.setItem(FONT_SIZE_STORAGE_KEY, size);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadVoiceInput(): boolean {
+  try {
+    const val = localStorage.getItem(VOICE_INPUT_STORAGE_KEY);
+    return val === "false" ? false : true;
+  } catch {
+    return true;
+  }
+}
+
+export function saveVoiceInput(enabled: boolean): void {
+  try {
+    localStorage.setItem(VOICE_INPUT_STORAGE_KEY, enabled ? "true" : "false");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadCustomInstructions(): string {
+  try {
+    return localStorage.getItem(CUSTOM_INSTRUCTIONS_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+export function saveCustomInstructions(text: string): void {
+  try {
+    localStorage.setItem(CUSTOM_INSTRUCTIONS_KEY, text);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadResponseStyle(): ResponseStyle {
+  try {
+    const val = localStorage.getItem(RESPONSE_STYLE_KEY);
+    if (val === "short" || val === "mid" || val === "long") return val;
+    return "mid";
+  } catch {
+    return "mid";
+  }
+}
+
+export function saveResponseStyle(style: ResponseStyle): void {
+  try {
+    localStorage.setItem(RESPONSE_STYLE_KEY, style);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadMemoryEnabled(): boolean {
+  try {
+    const val = localStorage.getItem(MEMORY_ENABLED_KEY);
+    return val === "false" ? false : true;
+  } catch {
+    return true;
+  }
+}
+
+export function saveMemoryEnabled(enabled: boolean): void {
+  try {
+    localStorage.setItem(MEMORY_ENABLED_KEY, enabled ? "true" : "false");
   } catch {
     // Ignore storage errors
   }

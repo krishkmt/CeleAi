@@ -2,45 +2,227 @@
 @import "katex/dist/katex.min.css";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@property --h1 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #7c5cff;
+}
+
+@property --h2 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #22d3ee;
+}
+
+@property --h3 {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: #ff7ac6;
+}
+
 @theme {
-  --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
-  --font-sans: "DM Sans", system-ui, sans-serif;
+  --font-display: "Manrope", system-ui, sans-serif;
+  --font-sans: "Manrope", system-ui, sans-serif;
+  --font-serif: "Fraunces", Georgia, serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
 
+:root {
+  --bg: #0b0a14;
+  --panel: #14122a;
+  --ink: #ece9ff;
+  --muted: #8b86b3;
+  --glass: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.13);
+  --danger: #ff6b6b;
+  --chat-font-size: 16px;
+  color-scheme: dark;
+}
+
+:root[data-theme="light"],
+html:not(.dark) {
+  --bg: #f3f0ff;
+  --panel: #ffffff;
+  --ink: #1b1740;
+  --muted: #7a74a6;
+  --glass: rgba(255, 255, 255, 0.75);
+  --line: rgba(60, 40, 140, 0.16);
+  --danger: #d63a3a;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"],
+html.dark {
+  --bg: #0b0a14;
+  --panel: #14122a;
+  --ink: #ece9ff;
+  --muted: #8b86b3;
+  --glass: rgba(255, 255, 255, 0.06);
+  --line: rgba(255, 255, 255, 0.13);
+  --danger: #ff6b6b;
+  color-scheme: dark;
+}
+
 @layer base {
-  :root {
-    color-scheme: light;
-  }
-
-  html.dark {
-    color-scheme: dark;
-  }
-
   html,
   body,
   #root {
     height: 100%;
+    background: var(--bg);
+    color: var(--ink);
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
-  }
-
-  html:not(.dark),
-  html:not(.dark) body,
-  html:not(.dark) #root {
-    background-color: #f8f9fb;
-    color: #111318;
-  }
-
-  html.dark,
-  html.dark body,
-  html.dark #root {
-    background-color: #000000;
-    color: #f3f4f6;
+    transition: --h1 1.4s ease, --h2 1.4s ease, --h3 1.4s ease;
   }
 }
 
-/* Subtle custom scrollbars for both themes */
+/* Ambient blurred Aura background spheres */
+.aura-ambient-1,
+.aura-ambient-2 {
+  position: fixed;
+  width: 60vmax;
+  height: 60vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.26;
+  pointer-events: none;
+  z-index: 0;
+  transition: background-color 1.4s ease;
+}
+
+.aura-ambient-1 {
+  background: var(--h1);
+  top: -30vmax;
+  left: -20vmax;
+}
+
+.aura-ambient-2 {
+  background: var(--h2);
+  bottom: -35vmax;
+  right: -25vmax;
+}
+
+/* Morphing Aura Orb */
+.aura-orb {
+  position: relative;
+}
+
+.aura-orb i {
+  position: absolute;
+  inset: 0;
+  border-radius: 46% 54% 52% 48% / 50% 44% 56% 50%;
+  background:
+    radial-gradient(circle at 28% 28%, var(--h3), transparent 58%),
+    radial-gradient(circle at 72% 72%, var(--h2), transparent 60%),
+    var(--h1);
+  animation: aura-morph 7s ease-in-out infinite;
+}
+
+.aura-orb i + i {
+  inset: -8px;
+  filter: blur(20px);
+  opacity: 0.65;
+}
+
+.aura-orb.think i {
+  animation-duration: 1.6s;
+}
+
+@keyframes aura-morph {
+  50% {
+    border-radius: 56% 44% 42% 58% / 44% 58% 42% 56%;
+    transform: rotate(180deg) scale(1.06);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+/* Message entrance animation */
+@keyframes aura-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.aura-msg-in {
+  animation: aura-msg-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Assistant editorial vertical gradient accent */
+.aura-assistant-prose {
+  padding-left: 14px;
+  border-left: 2px solid;
+  border-image: linear-gradient(var(--h2), var(--h1) 60%, transparent) 1;
+}
+
+/* Scroll stage top soft fade mask */
+.aura-chat-mask {
+  -webkit-mask-image: linear-gradient(transparent, #000 20px);
+  mask-image: linear-gradient(transparent, #000 20px);
+}
+
+/* Three bouncing mood-colored dots */
+@keyframes aura-dot-bounce {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.aura-dots {
+  display: inline-flex;
+  gap: 5px;
+  padding: 6px 0;
+}
+
+.aura-dots s {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  text-decoration: none;
+  background: var(--h2);
+  animation: aura-dot-bounce 1s infinite;
+}
+
+.aura-dots s:nth-child(2) {
+  animation-delay: 0.15s;
+  background: var(--h1);
+}
+
+.aura-dots s:nth-child(3) {
+  animation-delay: 0.3s;
+  background: var(--h3);
+}
+
+/* Animated gradient composer frame */
+@keyframes aura-shimmer {
+  to {
+    background-position: 300% 0;
+  }
+}
+
+.aura-bar {
+  padding: 1.5px;
+  border-radius: 30px;
+  background: linear-gradient(120deg, var(--h1), var(--h2), var(--h3), var(--h1));
+  background-size: 300% 100%;
+  animation: aura-shimmer 6s linear infinite;
+  opacity: 0.72;
+  transition: opacity 0.25s ease;
+}
+
+.aura-bar:focus-within,
+.aura-bar.has-content {
+  opacity: 1;
+}
+
+/* Custom scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -50,25 +232,11 @@
   background: transparent;
 }
 
-html:not(.dark) ::-webkit-scrollbar-thumb {
-  background: rgba(17, 19, 24, 0.16);
+::-webkit-scrollbar-thumb {
+  background: var(--line);
   border-radius: 9999px;
 }
 
-html:not(.dark) ::-webkit-scrollbar-thumb:hover {
-  background: rgba(17, 19, 24, 0.28);
-}
-
-html.dark ::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 9999px;
-}
-
-html.dark ::-webkit-scrollbar-thumb:hover {
-  background: rgba(255, 255, 255, 0.28);
-}
-
-/* Safe area padding helper for mobile keyboards & home indicators */
 .pb-safe {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }

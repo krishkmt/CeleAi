@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>CeleAI – Settings</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=Manrope:wght@500;700&display=swap">
+<style>
+:root{--bg:#0b0a14;--panel:#14122a;--ink:#ece9ff;--muted:#8b86b3;--glass:rgba(255,255,255,.06);--line:rgba(255,255,255,.12);--h1:#7c5cff;--h2:#22d3ee;--h3:#ff7ac6;--danger:#ff6b6b;color-scheme:dark;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f0ff;--panel:#fff;--ink:#1b1740;--muted:#7a74a6;--glass:rgba(255,255,255,.75);--line:rgba(60,40,140,.14);--danger:#d63a3a;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f3f0ff;--panel:#fff;--ink:#1b1740;--muted:#7a74a6;--glass:rgba(255,255,255,.75);--line:rgba(60,40,140,.14);--danger:#d63a3a;color-scheme:light}
+*{box-sizing:border-box;margin:0}
+html{font-size:16px}
+body{background:var(--bg);color:var(--ink);font-family:'Manrope',system-ui,sans-serif;max-width:720px;margin:0 auto;min-height:100vh;position:relative;overflow-x:hidden}
+.o1,.o2{position:fixed;width:60vmax;height:60vmax;border-radius:50%;filter:blur(90px);opacity:.22;pointer-events:none;z-index:0}
+.o1{background:var(--h1);top:-30vmax;left:-20vmax}.o2{background:var(--h2);bottom:-35vmax;right:-25vmax}
+.wrap{position:relative;z-index:1;padding:0 16px 40px}
+header{display:flex;align-items:center;gap:12px;padding:14px 0 10px;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}
+header::before{content:"";position:absolute;inset:0 -16px;background:var(--bg);opacity:.85;backdrop-filter:blur(14px);z-index:-1}
+.ib{width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--glass);color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.ib svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+h1{font:700 1.2rem 'Manrope',sans-serif;flex:1}
+.orb{position:relative;width:34px;height:34px}
+.orb i{position:absolute;inset:0;border-radius:46% 54% 52% 48%/50% 44% 56% 50%;background:radial-gradient(circle at 28% 28%,var(--h3),transparent 58%),radial-gradient(circle at 72% 72%,var(--h2),transparent 60%),var(--h1);animation:morph 7s ease-in-out infinite}
+.orb i+i{inset:-5px;filter:blur(12px);opacity:.6}
+@keyframes morph{50%{border-radius:56% 44% 42% 58%/44% 58% 42% 56%;transform:rotate(180deg) scale(1.06)}100%{transform:rotate(360deg)}}
+.sec{margin-top:22px}
+.sec h2{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 6px 8px}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(14px);overflow:hidden}
+.row{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 16px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row.col{flex-direction:column;align-items:stretch;gap:10px}
+.t{font-size:.95rem;font-weight:500}
+.s{font-size:.78rem;color:var(--muted);margin-top:2px}
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;gap:2px}
+.seg button{border:0;background:none;color:var(--muted);font:inherit;font-size:.8rem;font-weight:500;padding:6px 12px;border-radius:999px;cursor:pointer;transition:.2s}
+.seg button.on{background:linear-gradient(135deg,var(--h1),var(--h3));color:#fff}
+select,textarea{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;font:inherit;font-size:.9rem;padding:9px 12px;outline:0}
+select:focus,textarea:focus{border-color:var(--h2)}
+textarea{width:100%;resize:none;height:84px}
+.sw{position:relative;width:46px;height:27px;flex:none}
+.sw input{position:absolute;inset:0;opacity:0;cursor:pointer;z-index:1;margin:0}
+.sw span{position:absolute;inset:0;border-radius:999px;background:var(--panel);border:1px solid var(--line);transition:.25s}
+.sw span::after{content:"";position:absolute;top:3px;left:3px;width:19px;height:19px;border-radius:50%;background:var(--muted);transition:.25s}
+.sw input:checked+span{background:linear-gradient(135deg,var(--h1),var(--h3));border-color:transparent}
+.sw input:checked+span::after{left:22px;background:#fff}
+.pv{padding:16px;border-left:2px solid;border-image:linear-gradient(var(--h2),var(--h1) 60%,transparent) 1;margin:4px 16px 16px;font:400 1.05rem/1.6 'Fraunces',serif}
+.btn{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:.85rem;font-weight:500;padding:8px 14px;border-radius:999px;cursor:pointer}
+.btn.pri{background:linear-gradient(135deg,var(--h1),var(--h3));color:#fff;border-color:transparent}
+.btn.dng{color:var(--danger);border-color:var(--danger);background:none}
+.btn.fill{background:var(--danger);color:#fff;border-color:var(--danger)}
+.pair{display:flex;gap:8px}
+.foot{text-align:center;color:var(--muted);font:italic 400 .85rem 'Fraunces',serif;margin-top:28px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translate(-50%,30px);opacity:0;background:var(--panel);border:1px solid var(--line);padding:10px 18px;border-radius:999px;font-size:.85rem;transition:.3s;z-index:10;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="o1"></div><div class="o2"></div>
+<div class="wrap">
+<header>
+  <button class="ib" id="back" title="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <h1>Settings</h1>
+  <div class="orb"><i></i><i></i></div>
+</header>
+
+<div class="sec"><h2>General</h2><div class="card">
+  <div class="row"><div class="t">Theme</div><div class="seg" data-seg="theme"><button data-v="system">Auto</button><button data-v="dark">Dark</button><button data-v="light">Light</button></div></div>
+  <div class="row"><div class="t">Language</div><select data-sel="lang"><option value="hinglish">Hinglish</option><option value="hi">हिन्दी</option><option value="en">English</option></select></div>
+  <div class="row"><div class="t">Font size</div><div class="seg" data-seg="font"><button data-v="14">Chhota</button><button data-v="16">Normal</button><button data-v="18">Bada</button></div></div>
+  <div class="pv" id="pv">Abe yaar, aise dikhega tera chat text. Size badal ke dekh le.</div>
+</div></div>
+
+<div class="sec"><h2>Chat</h2><div class="card">
+  <div class="row"><div><div class="t">Chat history</div><div class="s" id="cnt">12 chats saved on this device</div></div><button class="btn" id="hist">Dekho</button></div>
+  <div class="row" id="clr"><div><div class="t">Clear all chats</div><div class="s">Sab history is device se hat jayegi</div></div><button class="btn dng" id="clrBtn">Clear</button></div>
+  <div class="row"><div><div class="t">Read aloud</div><div class="s">AI ke jawab bolke sunaye</div></div><label class="sw"><input type="checkbox" data-tg="tts"><span></span></label></div>
+  <div class="row"><div><div class="t">Voice input</div><div class="s">Mic se bolke type kare</div></div><label class="sw"><input type="checkbox" data-tg="mic"><span></span></label></div>
+</div></div>
+
+<div class="sec"><h2>AI behavior</h2><div class="card">
+  <div class="row col"><div><div class="t">Custom instructions</div><div class="s">AI ko batao tumse kaise baat kare</div></div><textarea data-ta="inst" placeholder="Jaise: Mujhse Hinglish mein baat kar, short jawab de"></textarea></div>
+  <div class="row"><div class="t">Response style</div><div class="seg" data-seg="style"><button data-v="short">Short</button><button data-v="mid">Balanced</button><button data-v="long">Detail</button></div></div>
+  <div class="row"><div class="t">Tone</div><div class="seg" data-seg="tone"><button data-v="casual">Casual</button><button data-v="formal">Formal</button></div></div>
+  <div class="row"><div class="t">Model</div><select data-sel="model"><option value="fast">CeleAI Fast</option><option value="pro">CeleAI Pro</option></select></div>
+  <div class="row"><div><div class="t">Memory</div><div class="s">AI tumhari baatein yaad rakhega</div></div><label class="sw"><input type="checkbox" data-tg="mem"><span></span></label></div>
+</div></div>
+
+<div class="sec"><h2>Extra</h2><div class="card">
+  <div class="row"><div><div class="t">Notifications</div><div class="s">Naye updates aur reminders</div></div><label class="sw"><input type="checkbox" data-tg="notif"><span></span></label></div>
+  <div class="row col"><div><div class="t">Feedback / Report a problem</div><div class="s">Kuch galat laga ya idea hai? Bata de</div></div><textarea id="fb" placeholder="Yahan likh…"></textarea><div class="pair"><button class="btn pri" id="fbBtn">Bhej do</button></div></div>
+  <div class="row"><div><div class="t">About CeleAI</div><div class="s">Version 1.0.0</div></div><div class="s">Made by Krish</div></div>
+</div></div>
+
+<div class="foot">Sab kuch tere device mein hi rehta hai.</div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const DEF={theme:'system',lang:'hinglish',font:'16',style:'mid',tone:'casual',model:'fast',inst:'',tts:false,mic:true,mem:true,notif:false};
+let S={...DEF};
+try{S={...DEF,...JSON.parse(localStorage.getItem('celeai-settings')||'{}')}}catch(e){}
+function save(){try{localStorage.setItem('celeai-settings',JSON.stringify(S))}catch(e){}}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),1800)}
+function apply(){
+  const d=document.documentElement;
+  if(S.theme==='system')d.removeAttribute('data-theme');else d.dataset.theme=S.theme;
+  d.style.fontSize=S.font+'px';
+  $$('[data-seg]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.v===S[g.dataset.seg])));
+}
+$$('[data-seg]').forEach(g=>g.querySelectorAll('button').forEach(b=>b.onclick=()=>{S[g.dataset.seg]=b.dataset.v;save();apply()}));
+$$('[data-sel]').forEach(s=>{s.value=S[s.dataset.sel];s.onchange=()=>{S[s.dataset.sel]=s.value;save();toast('Save ho gaya')}});
+$$('[data-tg]').forEach(c=>{c.checked=!!S[c.dataset.tg];c.onchange=()=>{S[c.dataset.tg]=c.checked;save()}});
+$$('[data-ta]').forEach(t=>{t.value=S[t.dataset.ta];let to;t.oninput=()=>{S[t.dataset.ta]=t.value;clearTimeout(to);to=setTimeout(()=>{save();toast('Instructions save ho gayi')},700)}});
+let n=12;
+function cnt(){$('#cnt').textContent=n?n+' chats saved on this device':'Koi chat nahi hai'}
+$('#hist').onclick=()=>toast(n?'History screen yahan khulegi':'Abhi koi chat nahi');
+const CLR=$('#clr').innerHTML;
+function askClear(){
+  $('#clr').innerHTML='<div><div class="t">Pakka delete karu?</div><div class="s">Ye wapas nahi aayega</div></div><div class="pair"><button class="btn" id="no">Nahi</button><button class="btn fill" id="yes">Haan</button></div>';
+  $('#no').onclick=showClear;
+  $('#yes').onclick=()=>{n=0;cnt();showClear();toast('Saari chats clear ho gayi')};
+}
+function showClear(){$('#clr').innerHTML=CLR;$('#clrBtn').onclick=askClear}
+$('#clrBtn').onclick=askClear;
+$('#fbBtn').onclick=()=>{if(!$('#fb').value.trim()){toast('Pehle kuch likh to de');return}$('#fb').value='';toast('Shukriya bhai, mil gaya')};
+$('#back').onclick=()=>{try{history.back()}catch(e){}};
+apply();cnt();
+</script>
+</body>
+</html>

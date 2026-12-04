@@ -14,23 +14,18 @@ function normalizeMathDelimiters(markdown: string): string {
   const segments = markdown.split(/(```[\s\S]*?```|`[^`\n]+`)/g);
   return segments
     .map((segment, index) => {
-      // Odd indices are code blocks / inline code — leave untouched
       if (index % 2 === 1) return segment;
 
       let out = segment;
-      // Display math: \[ ... \] -> padded $$ ... $$ block
       out = out.replace(/\\\[([\s\S]*?)\\\]/g, (_m, inner: string) => {
         return `\n\n$$\n${inner.trim()}\n$$\n\n`;
       });
-      // Ensure $$ ... $$ always sits on its own blank-line-separated block
       out = out.replace(/\$\$([\s\S]*?)\$\$/g, (_m, inner: string) => {
         return `\n\n$$\n${inner.trim()}\n$$\n\n`;
       });
-      // Inline math: \( ... \) -> $ ... $
       out = out.replace(/\\\(([\s\S]*?)\\\)/g, (_m, inner: string) => {
         return `$${inner.trim()}$`;
       });
-      // Collapse excessive 3+ newlines down to 2 cleanly
       out = out.replace(/\n{3,}/g, "\n\n");
       return out;
     })
@@ -56,20 +51,18 @@ function CodeBlock({ language, code, copyLabel, copiedLabel }: CodeBlockProps) {
   };
 
   return (
-    <div className="my-3.5 overflow-hidden rounded-xl border border-slate-200 bg-[#F4F5F8] dark:border-white/[0.1] dark:bg-black">
-      <div className="flex items-center justify-between border-b border-slate-200 bg-[#ECEEF2] px-3.5 py-2 dark:border-white/[0.08] dark:bg-[#0B0C0E]">
-        <span className="font-mono text-xs text-slate-600 dark:text-[#A1AAB8]">
-          {language || "code"}
-        </span>
+    <div className="my-3.5 overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--panel)] font-[family-name:var(--font-sans)]">
+      <div className="flex items-center justify-between border-b border-[var(--line)] bg-[var(--glass)] px-3.5 py-2">
+        <span className="font-mono text-xs text-[var(--muted)]">{language || "code"}</span>
         <button
           type="button"
           onClick={handleCopyCode}
-          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-black/[0.06] hover:text-slate-950 dark:text-[#C8CFD9] dark:hover:bg-white/[0.08] dark:hover:text-white focus-visible:outline-2 focus-visible:outline-[#B4690E] dark:focus-visible:outline-[#E8B059]"
+          className="inline-flex min-h-[32px] items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-[var(--muted)] transition-colors hover:bg-[var(--glass)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-[var(--h1)]"
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-[#9A580A] dark:text-[#E8B059]" />
-              <span className="text-[#9A580A] dark:text-[#E8B059]">{copiedLabel}</span>
+              <Check className="h-3.5 w-3.5 text-[var(--h2)]" />
+              <span className="text-[var(--ink)]">{copiedLabel}</span>
             </>
           ) : (
             <>
@@ -79,7 +72,7 @@ function CodeBlock({ language, code, copyLabel, copiedLabel }: CodeBlockProps) {
           )}
         </button>
       </div>
-      <pre className="overflow-x-auto p-3.5 font-mono text-[13px] leading-relaxed text-slate-900 dark:text-[#E7EBEF]">
+      <pre className="overflow-x-auto p-3.5 font-mono text-[13px] leading-relaxed text-[var(--ink)]">
         <code>{code}</code>
       </pre>
     </div>
@@ -96,83 +89,79 @@ export function MarkdownAnswer({ content, copyLabel, copiedLabel }: MarkdownAnsw
   const normalizedContent = useMemo(() => normalizeMathDelimiters(content), [content]);
 
   return (
-    <div className="celeai-prose text-[15.5px] leading-[1.82] tracking-[0.008em] text-slate-800 dark:text-[#E7EAEF] [&_.katex-display]:my-4 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:rounded-xl [&_.katex-display]:border [&_.katex-display]:border-slate-200/80 [&_.katex-display]:bg-slate-50/75 [&_.katex-display]:px-4 [&_.katex-display]:py-3 dark:[&_.katex-display]:border-white/[0.08] dark:[&_.katex-display]:bg-white/[0.03] [&_.katex]:text-[1.06em] [&_.katex]:text-slate-950 dark:[&_.katex]:text-white">
+    <div className="celeai-prose font-[family-name:var(--font-serif)] text-[length:calc(var(--chat-font-size)*1.04)] leading-[1.68] text-[var(--ink)] [&_.katex-display]:my-4 [&_.katex-display]:overflow-x-auto [&_.katex-display]:overflow-y-hidden [&_.katex-display]:rounded-2xl [&_.katex-display]:border [&_.katex-display]:border-[var(--line)] [&_.katex-display]:bg-[var(--glass)] [&_.katex-display]:px-4 [&_.katex-display]:py-3 [&_.katex]:text-[1.03em] [&_.katex]:text-[var(--ink)]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
         components={{
           h1: ({ children }) => (
-            <h1 className="mt-6 mb-3 font-[family-name:var(--font-display)] text-lg font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
+            <h1 className="mt-5 mb-2.5 font-[family-name:var(--font-sans)] text-lg font-bold tracking-tight text-[var(--ink)] first:mt-0">
               {children}
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="mt-6 mb-2.5 font-[family-name:var(--font-display)] text-[17px] font-semibold tracking-tight text-slate-950 dark:text-white first:mt-0">
+            <h2 className="mt-5 mb-2 font-[family-name:var(--font-sans)] text-[16.5px] font-bold tracking-tight text-[var(--ink)] first:mt-0">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="mt-5 mb-2 font-[family-name:var(--font-display)] text-[15.5px] font-semibold text-[#9A580A] dark:text-[#F4D59D] first:mt-0">
+            <h3 className="mt-4 mb-2 font-[family-name:var(--font-sans)] text-[15px] font-semibold text-[var(--h2)] first:mt-0">
               {children}
             </h3>
           ),
           p: ({ children }) => (
-            <p className="mb-4 last:mb-0 leading-[1.82] text-slate-800 dark:text-[#E4E8EE]">
-              {children}
-            </p>
+            <p className="mb-3 last:mb-0 leading-[1.68] text-[var(--ink)]">{children}</p>
           ),
           ul: ({ children }) => (
-            <ul className="mb-4.5 space-y-3 pl-5 list-disc marker:text-[#9A580A] dark:marker:text-[#E8B059]/85 last:mb-0">
+            <ul className="mb-4 space-y-2.5 pl-5 list-disc marker:text-[var(--h3)] last:mb-0">
               {children}
             </ul>
           ),
           ol: ({ children }) => (
-            <ol className="mb-4.5 space-y-3.5 pl-5 list-decimal tabular-nums marker:font-semibold marker:text-[#9A580A] dark:marker:text-[#E8B059] last:mb-0">
+            <ol className="mb-4 space-y-3 pl-5 list-decimal tabular-nums marker:font-semibold marker:text-[var(--h2)] last:mb-0">
               {children}
             </ol>
           ),
           li: ({ children }) => (
-            <li className="pl-1.5 leading-[1.8] text-slate-800 dark:text-[#E4E8EE] [&>p]:mb-2.5 [&>p:last-child]:mb-0">
+            <li className="pl-1.5 leading-[1.68] text-[var(--ink)] [&>p]:mb-2 [&>p:last-child]:mb-0">
               {children}
             </li>
           ),
           strong: ({ children }) => (
-            <strong className="font-semibold text-slate-950 dark:text-white">{children}</strong>
+            <strong className="font-semibold text-[var(--ink)]">{children}</strong>
           ),
-          em: ({ children }) => (
-            <em className="italic text-slate-700 dark:text-[#D4DBE6]">{children}</em>
-          ),
+          em: ({ children }) => <em className="italic text-[var(--ink)]/90">{children}</em>,
           blockquote: ({ children }) => (
-            <blockquote className="my-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-[14.5px] text-slate-700 dark:border-white/[0.1] dark:bg-[#0B0C0E] dark:text-[#CFD6E2]">
+            <blockquote className="my-3.5 rounded-2xl border border-[var(--line)] bg-[var(--glass)] px-4 py-3 text-[15px] text-[var(--ink)]/90 backdrop-blur-md">
               {children}
             </blockquote>
           ),
-          hr: () => <hr className="my-5 border-slate-200 dark:border-white/[0.08]" />,
+          hr: () => <hr className="my-4 border-[var(--line)]" />,
           a: ({ href, children }) => (
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-[#9A580A] underline decoration-[#9A580A]/40 underline-offset-4 hover:decoration-[#9A580A] dark:text-[#E8B059] dark:decoration-[#E8B059]/40 dark:hover:decoration-[#E8B059]"
+              className="font-medium text-[var(--h2)] underline decoration-[var(--h2)]/40 underline-offset-4 hover:decoration-[var(--h2)]"
             >
               {children}
             </a>
           ),
           table: ({ children }) => (
-            <div className="my-3.5 overflow-x-auto rounded-xl border border-slate-200 dark:border-white/[0.1]">
+            <div className="my-3.5 overflow-x-auto rounded-2xl border border-[var(--line)] bg-[var(--glass)] font-[family-name:var(--font-sans)]">
               <table className="w-full border-collapse text-left text-sm tabular-nums">
                 {children}
               </table>
             </div>
           ),
           thead: ({ children }) => (
-            <thead className="border-b border-slate-200 bg-slate-100 text-xs font-semibold text-slate-700 dark:border-white/[0.08] dark:bg-[#0B0C0E] dark:text-[#CFD6E2]">
+            <thead className="border-b border-[var(--line)] bg-[var(--panel)] text-xs font-semibold text-[var(--muted)]">
               {children}
             </thead>
           ),
           th: ({ children }) => <th className="px-3.5 py-2.5">{children}</th>,
           td: ({ children }) => (
-            <td className="border-t border-slate-200 px-3.5 py-2.5 text-slate-800 dark:border-white/[0.07] dark:text-[#E0E4EC]">
+            <td className="border-t border-[var(--line)] px-3.5 py-2.5 text-[var(--ink)]">
               {children}
             </td>
           ),
@@ -191,7 +180,7 @@ export function MarkdownAnswer({ content, copyLabel, copiedLabel }: MarkdownAnsw
               );
             }
             return (
-              <code className="rounded-md border border-slate-200 bg-slate-100 px-1.5 py-0.5 font-mono text-[13px] text-[#9A580A] dark:border-white/[0.1] dark:bg-black dark:text-[#F4D59D]">
+              <code className="rounded-md border border-[var(--line)] bg-[var(--glass)] px-1.5 py-0.5 font-mono text-[13.5px] text-[var(--ink)]">
                 {children}
               </code>
             );

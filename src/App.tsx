@@ -3,17 +3,18 @@ import type { ChangeEvent, FormEvent, KeyboardEvent } from "react";
 import {
   ArrowDown,
   ArrowUp,
-  ImagePlus,
   Menu,
   Mic,
   MicOff,
+  Moon,
   PanelLeft,
+  Paperclip,
   Plus,
   Settings,
   Square,
+  Sun,
   X,
 } from "lucide-react";
-import { BrandMark } from "./components/BrandMark";
 import { EmptyState } from "./components/EmptyState";
 import { MessageItem } from "./components/MessageItem";
 import { SettingsModal } from "./components/SettingsModal";
@@ -22,30 +23,44 @@ import { TRANSLATIONS } from "./i18n/translations";
 import type {
   AppLanguage,
   ChatSession,
+  FontSizeOption,
   ImageAttachment,
   Message,
+  ResponseStyle,
   ThemeMode,
 } from "./types/chat";
+import { askGemini } from "./utils/geminiRest";
 import {
   cleanMarkdownForSpeech,
   getRecognitionLangCode,
   getSpeechLangCode,
   processImageFile,
 } from "./utils/mediaAndSpeech";
-import { askGemini } from "./utils/geminiRest";
+import { AURA_PALETTES, detectMoodFromMessages } from "./utils/mood";
+import type { AuraMood } from "./utils/mood";
 import {
   buildChatTitle,
   createId,
   loadActiveChatId,
   loadAutoVoice,
   loadChats,
+  loadCustomInstructions,
+  loadFontSize,
   loadLanguage,
+  loadMemoryEnabled,
+  loadResponseStyle,
   loadTheme,
+  loadVoiceInput,
   saveActiveChatId,
   saveAutoVoice,
   saveChats,
+  saveCustomInstructions,
+  saveFontSize,
   saveLanguage,
+  saveMemoryEnabled,
+  saveResponseStyle,
   saveTheme,
+  saveVoiceInput,
 } from "./utils/storage";
 
 interface SpeechRecognitionResultItem {
@@ -93,8 +108,22 @@ export default function App() {
   });
 
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
+  const [resolvedTheme, setResolvedTheme] = useState<"dark" | "light">(() => {
+    const initial = loadTheme();
+    if (initial === "system" && typeof window !== "undefined" && window.matchMedia) {
+      return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+    }
+    return initial === "light" ? "light" : "dark";
+  });
   const [language, setLanguage] = useState<AppLanguage>(() => loadLanguage());
+  const [fontSize, setFontSize] = useState<FontSizeOption>(() => loadFontSize());
   const [autoVoice, setAutoVoice] = useState<boolean>(() => loadAutoVoice());
+  const [voiceInputEnabled, setVoiceInputEnabled] = useState<boolean>(() => loadVoiceInput());
+  const [customInstructions, setCustomInstructions] = useState<string>(() =>
+    loadCustomInstructions()
+  );
+  const [responseStyle, setResponseStyle] = useState<ResponseStyle>(() => loadResponseStyle());
+  const [memoryEnabled, setMemoryEnabled] = useState<boolean>(() => loadMemoryEnabled());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   const [input, setInput] = useState("");
@@ -122,6 +151,26 @@ export default function App() {
     [chats, activeChatId]
   );
 
+  const currentMood: AuraMood = useMemo(
+    () => detectMoodFromMessages(activeChat?.messages ?? []),
+    [activeChat?.messages]
+  );
+
+  const moodLabel = useMemo(() => {
+    if (currentMood === "sad") return t.moodSad;
+    if (currentMood === "happy") return t.moodHappy;
+    if (currentMood === "angry") return t.moodAngry;
+    return t.moodCalm;
+  }, [currentMood, t.moodAngry, t.moodCalm, t.moodHappy, t.moodSad]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const [h1, h2, h3] = AURA_PALETTES[currentMood];
+    root.style.setProperty("--h1", h1);
+    root.style.setProperty("--h2", h2);
+    root.style.setProperty("--h3", h3);
+  }, [currentMood]);
+
   useEffect(() => {
     saveChats(chats);
   }, [chats]);
@@ -133,11 +182,26 @@ export default function App() {
   useEffect(() => {
     saveTheme(theme);
     const root = document.documentElement;
-    if (theme === "dark") {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
+    const applyEffectiveTheme = (effective: "dark" | "light") => {
+      setResolvedTheme(effective);
+      root.setAttribute("data-theme", effective);
+      if (effective === "dark") {
+        root.classList.add("dark");
+      } else {
+        root.classList.remove("dark");
+      }
+    };
+
+    if (theme === "system" && typeof window !== "undefined" && window.matchMedia) {
+      const mql = window.matchMedia("(prefers-color-scheme: dark)");
+      applyEffectiveTheme(mql.matches ? "dark" : "light");
+      const listener = (e: MediaQueryListEvent) => applyEffectiveTheme(e.matches ? "dark" : "light");
+      mql.addEventListener("change", listener);
+      return () => mql.removeEventListener("change", listener);
     }
+
+    applyEffectiveTheme(theme === "light" ? "light" : "dark");
+    return undefined;
   }, [theme]);
 
   useEffect(() => {
@@ -145,8 +209,29 @@ export default function App() {
   }, [language]);
 
   useEffect(() => {
+    saveFontSize(fontSize);
+    document.documentElement.style.setProperty("--chat-font-size", `${fontSize}px`);
+  }, [fontSize]);
+
+  useEffect(() => {
     saveAutoVoice(autoVoice);
   }, [autoVoice]);
+
+  useEffect(() => {
+    saveVoiceInput(voiceInputEnabled);
+  }, [voiceInputEnabled]);
+
+  useEffect(() => {
+    saveCustomInstructions(customInstructions);
+  }, [customInstructions]);
+
+  useEffect(() => {
+    saveResponseStyle(responseStyle);
+  }, [responseStyle]);
+
+  useEffect(() => {
+    saveMemoryEnabled(memoryEnabled);
+  }, [memoryEnabled]);
 
   const stopSpeaking = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -233,8 +318,8 @@ export default function App() {
   useEffect(() => {
     const ta = textareaRef.current;
     if (!ta) return;
-    ta.style.height = "auto";
-    ta.style.height = `${Math.min(ta.scrollHeight, 144)}px`;
+    ta.style.height = "42px";
+    ta.style.height = `${Math.min(ta.scrollHeight, 124)}px`;
   }, [input]);
 
   const stopListening = useCallback(() => {
@@ -310,7 +395,15 @@ export default function App() {
       setComposerNotice(t.micUnsupportedError);
       setIsListening(false);
     }
-  }, [input, isListening, language, stopListening, stopSpeaking, t.micPermissionError, t.micUnsupportedError]);
+  }, [
+    input,
+    isListening,
+    language,
+    stopListening,
+    stopSpeaking,
+    t.micPermissionError,
+    t.micUnsupportedError,
+  ]);
 
   const handleImageFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -411,6 +504,8 @@ export default function App() {
           history: historyForApi,
           language: targetLanguage,
           image: imagePayload ?? null,
+          customInstructions,
+          responseStyle,
           signal: controller.signal,
         });
 
@@ -488,7 +583,7 @@ export default function App() {
         setIsStreaming(false);
       }
     },
-    [autoVoice, speakMessage]
+    [autoVoice, customInstructions, responseStyle, speakMessage]
   );
 
   const sendMessage = useCallback(
@@ -519,7 +614,8 @@ export default function App() {
 
       const titleSeed = trimmed || t.imageChatTitle;
       let targetChatId = activeChatId;
-      let historyForApi: Array<{ role: "user" | "assistant"; text: string; imageDataUrl?: string }> = [];
+      let historyForApi: Array<{ role: "user" | "assistant"; text: string; imageDataUrl?: string }> =
+        [];
 
       if (!targetChatId || !chats.some((c) => c.id === targetChatId)) {
         targetChatId = createId();
@@ -562,7 +658,7 @@ export default function App() {
       await streamResponse(
         targetChatId,
         displayPrompt,
-        historyForApi,
+        memoryEnabled ? historyForApi : [],
         assistantMsg.id,
         language,
         imageToSend ? { mimeType: imageToSend.mimeType, data: imageToSend.data } : null
@@ -575,6 +671,7 @@ export default function App() {
       isListening,
       isStreaming,
       language,
+      memoryEnabled,
       stopListening,
       stopSpeaking,
       streamResponse,
@@ -639,12 +736,12 @@ export default function App() {
     await streamResponse(
       activeChat.id,
       prompt,
-      historyForApi,
+      memoryEnabled ? historyForApi : [],
       newAssistantId,
       language,
       regenImage
     );
-  }, [activeChat, isStreaming, language, stopSpeaking, streamResponse]);
+  }, [activeChat, isStreaming, language, memoryEnabled, stopSpeaking, streamResponse]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -652,7 +749,11 @@ export default function App() {
       stopGeneration();
       return;
     }
-    void sendMessage(input);
+    if (canSend) {
+      void sendMessage(input);
+    } else if (voiceInputEnabled) {
+      toggleVoiceInput();
+    }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -675,7 +776,11 @@ export default function App() {
   const canSend = Boolean(input.trim() || attachedImage);
 
   return (
-    <div className="flex h-[100dvh] w-full overflow-hidden bg-[#F8F9FB] text-[#111318] dark:bg-black dark:text-[#F3F4F6]">
+    <div className="relative flex h-[100dvh] w-full overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
+      {/* Ambient Aura Glows */}
+      <div className="aura-ambient-1" aria-hidden="true" />
+      <div className="aura-ambient-2" aria-hidden="true" />
+
       <Sidebar
         chats={chats}
         activeChatId={activeChatId}
@@ -690,81 +795,100 @@ export default function App() {
         onOpenSettings={() => setIsSettingsOpen(true)}
       />
 
-      {/* Main Workspace */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Compact 56px Top App Bar */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-4 border-b border-slate-200 bg-[#F8F9FB]/90 px-3 sm:px-5 backdrop-blur-md dark:border-white/[0.09] dark:bg-black/90">
-          <div className="flex min-w-0 items-center gap-2">
-            {/* Mobile drawer toggle */}
+      {/* Main Aura Workspace */}
+      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+        {/* Centered Aura Orb Header with Circular Glass Tool Buttons */}
+        <header className="relative flex shrink-0 flex-col items-center px-4 pt-3 pb-1.5">
+          {/* Top-Left Sidebar Toggle */}
+          <div className="absolute left-3.5 top-3 flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setIsMobileSidebarOpen(true)}
               aria-label={t.openHistory}
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-black/[0.05] hover:text-slate-950 dark:text-[#B4BCCB] dark:hover:bg-white/[0.08] dark:hover:text-white lg:hidden"
+              title={t.openHistory}
+              className="grid h-10 w-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition-colors hover:border-[var(--h1)]/50 lg:hidden"
             >
-              <Menu className="h-5 w-5" />
+              <Menu className="h-[17px] w-[17px]" />
             </button>
 
-            {/* Desktop sidebar collapse toggle */}
             <button
               type="button"
               onClick={() => setIsDesktopSidebarCollapsed((prev) => !prev)}
               aria-label={isDesktopSidebarCollapsed ? t.showSidebar : t.hideSidebar}
-              className="hidden lg:flex min-h-[40px] min-w-[40px] items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-black/[0.05] hover:text-slate-950 dark:text-[#9DA6B8] dark:hover:bg-white/[0.08] dark:hover:text-white"
+              title={isDesktopSidebarCollapsed ? t.showSidebar : t.hideSidebar}
+              className="hidden lg:grid h-9 w-9 place-items-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition-colors hover:border-[var(--h1)]/50"
             >
-              <PanelLeft className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={handleNewChat}
-              className={`items-center gap-2.5 rounded-lg px-1 py-1 text-left whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-[#B4690E] dark:focus-visible:outline-[#E8B059] ${
-                isDesktopSidebarCollapsed ? "flex" : "flex lg:hidden"
-              }`}
-            >
-              <BrandMark className="h-6 w-6 shrink-0" />
-              <span className="font-[family-name:var(--font-display)] text-[17px] font-semibold tracking-tight text-slate-950 dark:text-white">
-                {t.appName}
-              </span>
+              <PanelLeft className="h-[17px] w-[17px]" />
             </button>
           </div>
 
-          {/* Center active chat title on desktop */}
-          {activeChat && (
-            <div className="hidden md:block min-w-0 max-w-md truncate text-center text-sm font-medium text-slate-600 dark:text-[#9DA6B8]">
-              {activeChat.title}
-            </div>
-          )}
+          {/* Top-Right Aura Circular Tools: Theme, Settings, New Chat */}
+          <div className="absolute right-3.5 top-3 flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
+              aria-label={resolvedTheme === "dark" ? t.lightMode : t.darkMode}
+              title={resolvedTheme === "dark" ? t.lightMode : t.darkMode}
+              className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition-colors hover:border-[var(--h1)]/50"
+            >
+              {resolvedTheme === "dark" ? (
+                <Sun className="h-[17px] w-[17px]" />
+              ) : (
+                <Moon className="h-[17px] w-[17px]" />
+              )}
+            </button>
 
-          {/* Right Actions: Settings + New Chat */}
-          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => setIsSettingsOpen(true)}
               aria-label={t.settings}
               title={t.settings}
-              className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-950 dark:border-white/[0.12] dark:bg-[#0B0C0E] dark:text-[#D5DBE5] dark:hover:border-white/[0.22] dark:hover:bg-[#14161A] dark:hover:text-white"
+              className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition-colors hover:border-[var(--h1)]/50"
             >
-              <Settings className="h-4 w-4" />
+              <Settings className="h-[17px] w-[17px]" />
             </button>
 
             <button
               type="button"
               onClick={handleNewChat}
-              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-900 transition-colors hover:border-[#B4690E]/50 hover:bg-slate-50 dark:border-white/[0.12] dark:bg-[#0B0C0E] dark:text-[#F1F3F6] dark:hover:border-[#E8B059]/50 dark:hover:bg-[#14161A] whitespace-nowrap shrink-0"
+              aria-label={t.newChat}
+              title={t.newChat}
+              className="grid h-9 w-9 sm:h-10 sm:w-10 place-items-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--ink)] backdrop-blur-md transition-colors hover:border-[var(--h1)]/50"
             >
-              <Plus className="h-4 w-4 text-[#9A580A] dark:text-[#E8B059]" />
-              <span>{t.newChat}</span>
+              <Plus className="h-[18px] w-[18px]" />
             </button>
+          </div>
+
+          {/* Living Morphing Aura Orb */}
+          <button
+            type="button"
+            onClick={handleNewChat}
+            aria-label={t.newChat}
+            className="mt-1 focus:outline-none"
+          >
+            <div className={`aura-orb h-14 w-14 sm:h-[70px] sm:w-[70px] ${isStreaming ? "think" : ""}`}>
+              <i />
+              <i />
+            </div>
+          </button>
+
+          <strong className="mt-2 font-[family-name:var(--font-sans)] text-[15px] sm:text-[16px] font-bold tracking-[0.04em] text-[var(--ink)]">
+            {t.appName}
+          </strong>
+          <div
+            aria-live="polite"
+            className="mt-0.5 font-[family-name:var(--font-serif)] text-[13px] italic text-[var(--muted)] transition-opacity duration-300"
+          >
+            {isListening ? t.listeningLabel : moodLabel}
           </div>
         </header>
 
-        {/* Scrollable Chat Stage */}
+        {/* Scrollable Chat Stage with Soft Top Mask */}
         <main className="relative flex-1 overflow-hidden">
           <div
             ref={scrollContainerRef}
             onScroll={handleScroll}
-            className="h-full overflow-y-auto scroll-smooth px-3 sm:px-6"
+            className="aura-chat-mask h-full overflow-y-auto scroll-smooth px-4 sm:px-6"
           >
             {messages.length === 0 ? (
               <div className="flex min-h-full items-center justify-center">
@@ -774,7 +898,7 @@ export default function App() {
                 />
               </div>
             ) : (
-              <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 py-5 sm:py-7">
+              <div className="mx-auto flex w-full max-w-[720px] flex-col gap-5 py-5 sm:py-6">
                 {messages.map((msg, idx) => (
                   <MessageItem
                     key={msg.id}
@@ -802,47 +926,45 @@ export default function App() {
                 scrollToBottom("smooth");
               }}
               aria-label={t.latestButton}
-              className="absolute bottom-3 left-1/2 -translate-x-1/2 flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white/95 px-3.5 py-1.5 text-xs font-medium text-slate-900 shadow-lg backdrop-blur-md transition-transform hover:bg-slate-100 active:scale-95 dark:border-white/[0.16] dark:bg-[#0D0E12]/95 dark:text-[#E5E9F0] dark:hover:bg-[#16181F]"
+              className="absolute bottom-3 left-1/2 -translate-x-1/2 flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--line)] bg-[var(--panel)]/90 px-3.5 py-1.5 text-xs font-medium text-[var(--ink)] shadow-lg backdrop-blur-md transition-transform active:scale-95"
             >
-              <ArrowDown className="h-3.5 w-3.5 text-[#9A580A] dark:text-[#E8B059]" />
+              <ArrowDown className="h-3.5 w-3.5 text-[var(--h2)]" />
               <span>{t.latestButton}</span>
             </button>
           )}
         </main>
 
-        {/* Bottom Thumb-Zone Composer */}
-        <footer className="shrink-0 border-t border-slate-200 bg-[#F8F9FB]/95 px-3 pt-2.5 pb-safe sm:px-6 sm:pt-3 dark:border-white/[0.09] dark:bg-black/95">
-          <form onSubmit={handleSubmit} className="mx-auto w-full max-w-3xl space-y-2">
-            {/* Inline voice/image status notice */}
-            {(composerNotice || isListening) && (
-              <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 dark:border-white/[0.1] dark:bg-[#0B0C0E] dark:text-[#D5DBE5]">
-                <span>{isListening ? t.listeningLabel : composerNotice}</span>
-                {composerNotice && !isListening && (
-                  <button
-                    type="button"
-                    onClick={() => setComposerNotice(null)}
-                    aria-label={t.close}
-                    className="rounded-md p-1 text-slate-400 hover:text-slate-900 dark:hover:text-white"
-                  >
-                    <X className="h-3.5 w-3.5" />
-                  </button>
-                )}
+        {/* Bottom Animated Gradient-Rimmed Aura Composer */}
+        <footer className="shrink-0 px-3.5 pb-3 pt-1 pb-safe sm:px-6">
+          <form onSubmit={handleSubmit} className="mx-auto w-full max-w-[720px] space-y-2">
+            {/* Inline voice/image notice */}
+            {composerNotice && (
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--line)] bg-[var(--glass)] px-3.5 py-2 text-xs text-[var(--ink)] backdrop-blur-md">
+                <span>{composerNotice}</span>
+                <button
+                  type="button"
+                  onClick={() => setComposerNotice(null)}
+                  aria-label={t.close}
+                  className="rounded-full p-1 text-[var(--muted)] hover:text-[var(--ink)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
               </div>
             )}
 
-            {/* Image Preview Bar before sending */}
+            {/* Image Attachment Preview */}
             {attachedImage && (
-              <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-2.5 dark:border-white/[0.12] dark:bg-[#0B0C0E]">
+              <div className="flex items-center gap-3 rounded-2xl border border-[var(--line)] bg-[var(--panel)]/90 p-2.5 backdrop-blur-md">
                 <img
                   src={attachedImage.dataUrl}
                   alt={attachedImage.name || "Attached preview"}
-                  className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 object-cover dark:border-white/[0.1]"
+                  className="h-12 w-12 shrink-0 rounded-xl border border-[var(--line)] object-cover"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-medium text-slate-900 dark:text-white">
+                  <p className="truncate text-xs font-medium text-[var(--ink)]">
                     {attachedImage.name || t.imageChatTitle}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-[#8E97A8]">
+                  <p className="mt-0.5 truncate text-[11px] text-[var(--muted)]">
                     {t.imageAttachedDefaultPrompt}
                   </p>
                 </div>
@@ -851,7 +973,7 @@ export default function App() {
                   onClick={() => setAttachedImage(null)}
                   aria-label={t.removeImageLabel}
                   title={t.removeImageLabel}
-                  className="flex min-h-[40px] min-w-[40px] shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:text-[#9AA3B2] dark:hover:bg-white/[0.08] dark:hover:text-white"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--glass)] hover:text-[var(--ink)]"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -867,80 +989,84 @@ export default function App() {
               aria-hidden="true"
             />
 
-            <div className="flex items-end gap-1.5 rounded-2xl border border-slate-300 bg-white p-1.5 shadow-2xs transition-colors focus-within:border-[#B4690E] dark:border-white/[0.14] dark:bg-[#0B0C0E] dark:shadow-none dark:focus-within:border-[#E8B059]/70">
-              {/* Image Upload / Camera Button */}
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={() => fileInputRef.current?.click()}
-                aria-label={t.attachImageLabel}
-                title={t.attachImageLabel}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-950 disabled:opacity-40 dark:text-[#A3ACB9] dark:hover:bg-white/[0.08] dark:hover:text-white"
-              >
-                <ImagePlus className="h-5 w-5" />
-              </button>
+            <div className={`aura-bar ${canSend ? "has-content" : ""}`}>
+              <div className="flex items-end gap-1 rounded-[29px] bg-[var(--panel)] p-1.5">
+                {/* Attach Image / Photo */}
+                <button
+                  type="button"
+                  disabled={isStreaming}
+                  onClick={() => fileInputRef.current?.click()}
+                  aria-label={t.attachImageLabel}
+                  title={t.attachImageLabel}
+                  className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-[var(--muted)] transition-colors hover:bg-[var(--glass)] hover:text-[var(--ink)] disabled:opacity-40"
+                >
+                  <Paperclip className="h-[18px] w-[18px]" />
+                </button>
 
-              <textarea
-                ref={textareaRef}
-                rows={1}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder={t.inputPlaceholder}
-                aria-label={t.inputAriaLabel}
-                className="max-h-36 min-h-[44px] flex-1 resize-none bg-transparent py-2.5 text-[15.5px] leading-snug text-slate-950 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-[#788296]"
-              />
+                <textarea
+                  ref={textareaRef}
+                  rows={1}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder={t.inputPlaceholder}
+                  aria-label={t.inputAriaLabel}
+                  className="max-h-[124px] min-h-[42px] flex-1 resize-none bg-transparent px-2 py-2.5 text-[15px] leading-snug text-[var(--ink)] placeholder:text-[var(--muted)] focus:outline-none"
+                />
 
-              {/* Voice Input Microphone Button */}
-              <button
-                type="button"
-                disabled={isStreaming}
-                onClick={toggleVoiceInput}
-                aria-label={isListening ? t.micStopLabel : t.micStartLabel}
-                title={isListening ? t.micStopLabel : t.micStartLabel}
-                aria-pressed={isListening}
-                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors disabled:opacity-40 ${
-                  isListening
-                    ? "bg-[#B4690E]/15 text-[#9A580A] dark:bg-[#E8B059]/20 dark:text-[#E8B059]"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-950 dark:text-[#A3ACB9] dark:hover:bg-white/[0.08] dark:hover:text-white"
-                }`}
-              >
-                {isListening ? (
-                  <MicOff className="h-5 w-5" />
+                {/* Smart Aura Button: Stop when streaming, Send Arrow when text/image ready, Mic when empty */}
+                {isStreaming ? (
+                  <button
+                    type="submit"
+                    aria-label={t.stopLabel}
+                    title={t.stopLabel}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--glass)] text-[var(--ink)] transition-transform active:scale-95"
+                  >
+                    <Square className="h-4 w-4 fill-current" />
+                  </button>
+                ) : canSend || !voiceInputEnabled ? (
+                  <button
+                    type="submit"
+                    disabled={!canSend}
+                    aria-label={t.sendLabel}
+                    title={t.sendLabel}
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-full text-white transition-transform duration-200 active:scale-95 ${
+                      canSend ? "-rotate-6 scale-105" : "opacity-35 cursor-not-allowed"
+                    }`}
+                    style={{
+                      background: "linear-gradient(135deg, var(--h1), var(--h3))",
+                    }}
+                  >
+                    <ArrowUp className="h-[18px] w-[18px] stroke-[2.25]" />
+                  </button>
                 ) : (
-                  <Mic className="h-5 w-5" />
+                  <button
+                    type="submit"
+                    aria-label={isListening ? t.micStopLabel : t.micStartLabel}
+                    title={isListening ? t.micStopLabel : t.micStartLabel}
+                    aria-pressed={isListening}
+                    className={`grid h-10 w-10 shrink-0 place-items-center rounded-full transition-all active:scale-95 ${
+                      isListening
+                        ? "text-white scale-105"
+                        : "bg-[var(--glass)] text-[var(--muted)] hover:text-[var(--ink)]"
+                    }`}
+                    style={
+                      isListening
+                        ? {
+                            background: "linear-gradient(135deg, var(--h3), var(--h1))",
+                          }
+                        : undefined
+                    }
+                  >
+                    {isListening ? (
+                      <MicOff className="h-[18px] w-[18px]" />
+                    ) : (
+                      <Mic className="h-[18px] w-[18px]" />
+                    )}
+                  </button>
                 )}
-              </button>
-
-              {isStreaming ? (
-                <button
-                  type="submit"
-                  aria-label={t.stopLabel}
-                  title={t.stopLabel}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-900 transition-colors hover:bg-slate-300 active:scale-95 dark:bg-[#1C1F26] dark:text-white dark:hover:bg-[#282C36]"
-                >
-                  <Square className="h-4 w-4 fill-current" />
-                </button>
-              ) : (
-                <button
-                  type="submit"
-                  disabled={!canSend}
-                  aria-label={t.sendLabel}
-                  title={t.sendLabel}
-                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-all active:scale-95 ${
-                    canSend
-                      ? "bg-[#111318] text-white hover:bg-[#1E222B] dark:bg-[#E8B059] dark:text-black dark:hover:bg-[#F0BE6E]"
-                      : "bg-slate-200 text-slate-400 cursor-not-allowed dark:bg-[#16181D] dark:text-[#5F687B]"
-                  }`}
-                >
-                  <ArrowUp className="h-5 w-5 stroke-[2.25]" />
-                </button>
-              )}
+              </div>
             </div>
-
-            <p className="hidden sm:block text-center text-[11px] text-slate-500 dark:text-[#6F788B]">
-              {t.composerHint}
-            </p>
           </form>
         </footer>
       </div>
@@ -949,12 +1075,28 @@ export default function App() {
         isOpen={isSettingsOpen}
         theme={theme}
         language={language}
+        fontSize={fontSize}
         autoVoice={autoVoice}
+        voiceInputEnabled={voiceInputEnabled}
+        customInstructions={customInstructions}
+        responseStyle={responseStyle}
+        memoryEnabled={memoryEnabled}
+        chatCount={chats.length}
         t={t}
         onClose={() => setIsSettingsOpen(false)}
+        onOpenHistory={() => {
+          setIsMobileSidebarOpen(true);
+          setIsDesktopSidebarCollapsed(false);
+        }}
+        onClearAllChats={handleClearAllChats}
         onChangeTheme={setTheme}
         onChangeLanguage={setLanguage}
+        onChangeFontSize={setFontSize}
         onChangeAutoVoice={setAutoVoice}
+        onChangeVoiceInputEnabled={setVoiceInputEnabled}
+        onChangeCustomInstructions={setCustomInstructions}
+        onChangeResponseStyle={setResponseStyle}
+        onChangeMemoryEnabled={setMemoryEnabled}
       />
     </div>
   );

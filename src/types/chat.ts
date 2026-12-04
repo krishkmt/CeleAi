@@ -1,6 +1,8 @@
 export type MessageRole = "user" | "assistant";
-export type ThemeMode = "dark" | "light";
+export type ThemeMode = "system" | "dark" | "light";
 export type AppLanguage = "english" | "hinglish" | "hindi";
+export type FontSizeOption = "14" | "16" | "18";
+export type ResponseStyle = "short" | "mid" | "long";
 
 export interface ImageAttachment {
   mimeType: string;

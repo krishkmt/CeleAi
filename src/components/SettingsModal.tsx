@@ -1,45 +1,120 @@
-import { useEffect, useState } from "react";
-import { Check, Globe, Moon, ShieldCheck, Sun, Volume2, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import type { TranslationBundle } from "../i18n/translations";
-import type { AppLanguage, ThemeMode } from "../types/chat";
+import type {
+  AppLanguage,
+  FontSizeOption,
+  ResponseStyle,
+  ThemeMode,
+} from "../types/chat";
 
 interface SettingsModalProps {
   isOpen: boolean;
   theme: ThemeMode;
   language: AppLanguage;
+  fontSize: FontSizeOption;
   autoVoice: boolean;
+  voiceInputEnabled: boolean;
+  customInstructions: string;
+  responseStyle: ResponseStyle;
+  memoryEnabled: boolean;
+  chatCount: number;
   t: TranslationBundle;
-  initialTab?: "preferences" | "terms";
   onClose: () => void;
+  onOpenHistory: () => void;
+  onClearAllChats: () => void;
   onChangeTheme: (theme: ThemeMode) => void;
   onChangeLanguage: (language: AppLanguage) => void;
+  onChangeFontSize: (size: FontSizeOption) => void;
   onChangeAutoVoice: (enabled: boolean) => void;
+  onChangeVoiceInputEnabled: (enabled: boolean) => void;
+  onChangeCustomInstructions: (text: string) => void;
+  onChangeResponseStyle: (style: ResponseStyle) => void;
+  onChangeMemoryEnabled: (enabled: boolean) => void;
 }
 
-const LANGUAGES: AppLanguage[] = ["english", "hinglish", "hindi"];
+function AuraSwitch({
+  checked,
+  onChange,
+  ariaLabel,
+}: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  ariaLabel: string;
+}) {
+  return (
+    <label className="relative h-[27px] w-[46px] shrink-0 cursor-pointer">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={ariaLabel}
+        className="peer sr-only"
+      />
+      <span
+        aria-hidden="true"
+        className="absolute inset-0 rounded-full border border-[var(--line)] bg-[var(--panel)] transition-all duration-200 peer-checked:border-transparent"
+        style={
+          checked
+            ? { background: "linear-gradient(135deg, var(--h1), var(--h3))" }
+            : undefined
+        }
+      />
+      <span
+        aria-hidden="true"
+        className={`pointer-events-none absolute top-[3px] left-[3px] h-[19px] w-[19px] rounded-full transition-all duration-200 ${
+          checked ? "translate-x-[19px] bg-white" : "translate-x-0 bg-[var(--muted)]"
+        }`}
+      />
+    </label>
+  );
+}
 
 export function SettingsModal({
   isOpen,
   theme,
   language,
+  fontSize,
   autoVoice,
+  voiceInputEnabled,
+  customInstructions,
+  responseStyle,
+  memoryEnabled,
+  chatCount,
   t,
-  initialTab = "preferences",
   onClose,
+  onOpenHistory,
+  onClearAllChats,
   onChangeTheme,
   onChangeLanguage,
+  onChangeFontSize,
   onChangeAutoVoice,
+  onChangeVoiceInputEnabled,
+  onChangeCustomInstructions,
+  onChangeResponseStyle,
+  onChangeMemoryEnabled,
 }: SettingsModalProps) {
-  const [activeTab, setActiveTab] = useState<"preferences" | "terms">(initialTab);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const [toastText, setToastText] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+  const instTimerRef = useRef<number | null>(null);
 
-  useEffect(() => {
-    if (isOpen) {
-      setActiveTab(initialTab);
+  const showToast = useCallback((msg: string) => {
+    setToastText(msg);
+    if (toastTimerRef.current) {
+      window.clearTimeout(toastTimerRef.current);
     }
-  }, [isOpen, initialTab]);
+    toastTimerRef.current = window.setTimeout(() => {
+      setToastText(null);
+    }, 1800);
+  }, []);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setConfirmClear(false);
+      setToastText(null);
+      return;
+    }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
@@ -47,250 +122,374 @@ export function SettingsModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [isOpen, onClose]);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (instTimerRef.current) window.clearTimeout(instTimerRef.current);
+    };
+  }, []);
+
   if (!isOpen) return null;
+
+  const chatCountText =
+    chatCount === 0
+      ? t.chatCountZero
+      : `${chatCount} ${chatCount === 1 ? t.chatCountSingle : t.chatCountPlural}`;
+
+  const handleInstructionsChange = (value: string) => {
+    onChangeCustomInstructions(value);
+    if (instTimerRef.current) {
+      window.clearTimeout(instTimerRef.current);
+    }
+    instTimerRef.current = window.setTimeout(() => {
+      showToast(t.toastInstructionsSaved);
+    }, 700);
+  };
+
+  const handleViewHistory = () => {
+    if (chatCount === 0) {
+      showToast(t.toastNoChats);
+      return;
+    }
+    onClose();
+    onOpenHistory();
+  };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-0 sm:p-4"
+      className="fixed inset-0 z-50 overflow-y-auto bg-[var(--bg)] text-[var(--ink)]"
       role="dialog"
       aria-modal="true"
       aria-label={t.settingsTitle}
     >
-      <div
-        className="fixed inset-0 bg-black/70 backdrop-blur-xs"
-        onClick={onClose}
-        aria-hidden="true"
-      />
+      {/* Ambient Aura Glows */}
+      <div className="aura-ambient-1" aria-hidden="true" />
+      <div className="aura-ambient-2" aria-hidden="true" />
 
-      <div className="relative z-10 flex max-h-[88dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl border border-slate-200 bg-white shadow-2xl sm:rounded-2xl dark:border-white/[0.14] dark:bg-[#07080A]">
-        {/* Mobile grab handle */}
-        <div className="mx-auto mt-2.5 h-1.5 w-10 rounded-full bg-slate-300 dark:bg-white/[0.18] sm:hidden" />
-
-        {/* Modal Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 dark:border-white/[0.08]">
-          <div>
-            <h2 className="font-[family-name:var(--font-display)] text-lg font-semibold text-slate-950 dark:text-white">
-              {t.settingsTitle}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-[#949DAE]">
-              {t.settingsSubtitle}
-            </p>
-          </div>
+      <div className="relative z-10 mx-auto max-w-[720px] px-4 pb-12">
+        {/* Sticky Header matching CeleAI – Settings */}
+        <header className="sticky top-0 z-10 -mx-4 flex items-center gap-3 bg-[var(--bg)]/85 px-4 pt-3.5 pb-2.5 backdrop-blur-md">
           <button
             type="button"
             onClick={onClose}
-            aria-label={t.close}
-            className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-950 dark:text-[#9AA3B2] dark:hover:bg-white/[0.08] dark:hover:text-white"
+            aria-label={t.settingsBackLabel}
+            title={t.settingsBackLabel}
+            className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full border border-[var(--line)] bg-[var(--glass)] text-[var(--ink)] transition-colors hover:border-[var(--h1)]/50"
           >
-            <X className="h-5 w-5" />
+            <ChevronLeft className="h-[18px] w-[18px]" />
           </button>
-        </div>
 
-        {/* Interactive Tab Bar */}
-        <div className="border-b border-slate-200 px-5 py-2.5 dark:border-white/[0.08]">
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-black dark:border dark:border-white/[0.08]">
-            <button
-              type="button"
-              onClick={() => setActiveTab("preferences")}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "preferences"
-                  ? "bg-white text-slate-950 shadow-xs dark:bg-[#14161C] dark:text-white dark:shadow-none"
-                  : "text-slate-600 hover:text-slate-950 dark:text-[#8E97A8] dark:hover:text-white"
-              }`}
-            >
-              {t.tabPreferences}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab("terms")}
-              className={`min-h-[40px] rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
-                activeTab === "terms"
-                  ? "bg-white text-slate-950 shadow-xs dark:bg-[#14161C] dark:text-white dark:shadow-none"
-                  : "text-slate-600 hover:text-slate-950 dark:text-[#8E97A8] dark:hover:text-white"
-              }`}
-            >
-              {t.tabTerms}
-            </button>
+          <h1 className="flex-1 font-[family-name:var(--font-sans)] text-[1.2rem] font-bold text-[var(--ink)]">
+            {t.settingsTitle}
+          </h1>
+
+          <div className="aura-orb h-[34px] w-[34px] shrink-0" aria-hidden="true">
+            <i />
+            <i />
           </div>
-        </div>
+        </header>
 
-        {/* Scrollable Content */}
-        <div className="flex-1 overflow-y-auto p-5 pb-safe space-y-6">
-          {activeTab === "preferences" ? (
-            <>
-              {/* Dark / Light Mode Selector */}
-              <section aria-labelledby="theme-heading">
-                <h3
-                  id="theme-heading"
-                  className="font-[family-name:var(--font-display)] text-sm font-semibold text-slate-950 dark:text-white"
-                >
-                  {t.themeLabel}
-                </h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-[#949DAE]">
-                  {t.themeDescription}
-                </p>
+        {/* SECTION 1: GENERAL */}
+        <section className="mt-5">
+          <h2 className="mx-1.5 mb-2 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+            {t.sectionGeneral}
+          </h2>
 
-                <div className="mt-3 grid grid-cols-2 gap-3">
-                  <button
-                    type="button"
-                    onClick={() => onChangeTheme("dark")}
-                    className={`flex min-h-[56px] items-center justify-between rounded-xl border px-3.5 py-3 text-left transition-colors ${
-                      theme === "dark"
-                        ? "border-[#B4690E] bg-[#B4690E]/8 text-slate-950 dark:border-[#E8B059] dark:bg-[#E8B059]/12 dark:text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-white/[0.1] dark:bg-black dark:text-[#C5CCD9] dark:hover:border-white/[0.2]"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 text-sm font-medium">
-                      <Moon className="h-4 w-4 text-[#9A580A] dark:text-[#E8B059]" />
-                      <span>{t.darkMode}</span>
-                    </span>
-                    {theme === "dark" && (
-                      <Check className="h-4 w-4 text-[#9A580A] dark:text-[#E8B059]" />
-                    )}
-                  </button>
+          <div className="overflow-hidden rounded-[20px] border border-[var(--line)] bg-[var(--glass)] backdrop-blur-md">
+            {/* Theme */}
+            <div className="flex items-center justify-between gap-3.5 px-4 py-3.5">
+              <div className="text-[0.95rem] font-medium">{t.themeLabel}</div>
+              <div className="flex gap-0.5 rounded-full border border-[var(--line)] bg-[var(--panel)] p-[3px]">
+                {(
+                  [
+                    { value: "system", label: t.themeAuto },
+                    { value: "dark", label: t.themeDark },
+                    { value: "light", label: t.themeLight },
+                  ] as const
+                ).map((item) => {
+                  const active = theme === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => onChangeTheme(item.value)}
+                      className={`rounded-full px-3 py-1.5 text-[0.8rem] font-medium transition-all ${
+                        active ? "text-white" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                      style={
+                        active
+                          ? { background: "linear-gradient(135deg, var(--h1), var(--h3))" }
+                          : undefined
+                      }
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={() => onChangeTheme("light")}
-                    className={`flex min-h-[56px] items-center justify-between rounded-xl border px-3.5 py-3 text-left transition-colors ${
-                      theme === "light"
-                        ? "border-[#B4690E] bg-[#B4690E]/8 text-slate-950 dark:border-[#E8B059] dark:bg-[#E8B059]/12 dark:text-white"
-                        : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-white/[0.1] dark:bg-black dark:text-[#C5CCD9] dark:hover:border-white/[0.2]"
-                    }`}
-                  >
-                    <span className="flex items-center gap-2.5 text-sm font-medium">
-                      <Sun className="h-4 w-4 text-[#9A580A] dark:text-[#E8B059]" />
-                      <span>{t.lightMode}</span>
-                    </span>
-                    {theme === "light" && (
-                      <Check className="h-4 w-4 text-[#9A580A] dark:text-[#E8B059]" />
-                    )}
-                  </button>
-                </div>
-              </section>
-
-              {/* 3-Language Selector: English, Hinglish, Hindi */}
-              <section
-                aria-labelledby="lang-heading"
-                className="border-t border-slate-200 pt-5 dark:border-white/[0.08]"
+            {/* Language */}
+            <div className="flex items-center justify-between gap-3.5 border-t border-[var(--line)] px-4 py-3.5">
+              <div className="text-[0.95rem] font-medium">{t.languageLabel}</div>
+              <select
+                value={language}
+                aria-label={t.languageLabel}
+                onChange={(e) => {
+                  onChangeLanguage(e.target.value as AppLanguage);
+                  showToast(t.toastSaved);
+                }}
+                className="rounded-xl border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-[0.9rem] text-[var(--ink)] focus:border-[var(--h2)] focus:outline-none"
               >
-                <div className="flex items-center gap-2">
-                  <Globe className="h-4 w-4 text-[#9A580A] dark:text-[#E8B059]" />
-                  <h3
-                    id="lang-heading"
-                    className="font-[family-name:var(--font-display)] text-sm font-semibold text-slate-950 dark:text-white"
-                  >
-                    {t.languageLabel}
-                  </h3>
-                </div>
-                <p className="mt-1 text-xs text-slate-500 dark:text-[#949DAE]">
-                  {t.languageDescription}
-                </p>
+                <option value="hinglish">Hinglish</option>
+                <option value="hindi">हिन्दी</option>
+                <option value="english">English</option>
+              </select>
+            </div>
 
-                <div className="mt-3 space-y-2">
-                  {LANGUAGES.map((langKey) => {
-                    const option = t.languageOptions[langKey];
-                    const selected = language === langKey;
-                    return (
-                      <button
-                        key={langKey}
-                        type="button"
-                        onClick={() => onChangeLanguage(langKey)}
-                        className={`flex min-h-[52px] w-full items-center justify-between rounded-xl border px-4 py-2.5 text-left transition-colors ${
-                          selected
-                            ? "border-[#B4690E] bg-[#B4690E]/8 text-slate-950 dark:border-[#E8B059] dark:bg-[#E8B059]/12 dark:text-white"
-                            : "border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300 dark:border-white/[0.1] dark:bg-black dark:text-[#CFD6E2] dark:hover:border-white/[0.2]"
-                        }`}
-                      >
-                        <div>
-                          <div className="text-sm font-semibold">{option.label}</div>
-                          <div className="text-xs text-slate-500 dark:text-[#8E97A8]">
-                            {option.native}
-                          </div>
-                        </div>
-                        {selected && (
-                          <Check className="h-4 w-4 shrink-0 text-[#9A580A] dark:text-[#E8B059]" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
+            {/* Font size */}
+            <div className="flex items-center justify-between gap-3.5 border-t border-[var(--line)] px-4 py-3.5">
+              <div className="text-[0.95rem] font-medium">{t.fontSizeLabel}</div>
+              <div className="flex gap-0.5 rounded-full border border-[var(--line)] bg-[var(--panel)] p-[3px]">
+                {(
+                  [
+                    { value: "14", label: t.fontSmall },
+                    { value: "16", label: t.fontNormal },
+                    { value: "18", label: t.fontLarge },
+                  ] as const
+                ).map((item) => {
+                  const active = fontSize === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => onChangeFontSize(item.value)}
+                      className={`rounded-full px-3 py-1.5 text-[0.8rem] font-medium transition-all ${
+                        active ? "text-white" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                      style={
+                        active
+                          ? { background: "linear-gradient(135deg, var(--h1), var(--h3))" }
+                          : undefined
+                      }
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-              {/* Auto-Voice Response Toggle */}
-              <section
-                aria-labelledby="autovoice-heading"
-                className="border-t border-slate-200 pt-5 dark:border-white/[0.08]"
+            {/* Live Font Size Preview */}
+            <div
+              className="mx-4 mt-1 mb-4 pl-4 py-2 font-[family-name:var(--font-serif)] leading-[1.6] text-[var(--ink)]"
+              style={{
+                fontSize: `${fontSize}px`,
+                borderLeft: "2px solid",
+                borderImage: "linear-gradient(var(--h2), var(--h1) 60%, transparent) 1",
+              }}
+            >
+              {t.fontPreviewText}
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 2: CHAT */}
+        <section className="mt-[22px]">
+          <h2 className="mx-1.5 mb-2 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+            {t.sectionChat}
+          </h2>
+
+          <div className="overflow-hidden rounded-[20px] border border-[var(--line)] bg-[var(--glass)] backdrop-blur-md">
+            {/* Chat history */}
+            <div className="flex items-center justify-between gap-3.5 px-4 py-3.5">
+              <div>
+                <div className="text-[0.95rem] font-medium">{t.chatHistoryLabel}</div>
+                <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">{chatCountText}</div>
+              </div>
+              <button
+                type="button"
+                onClick={handleViewHistory}
+                className="shrink-0 rounded-full border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2 text-[0.85rem] font-medium text-[var(--ink)] transition-colors hover:border-[var(--h1)]/50"
               >
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={autoVoice}
-                  aria-labelledby="autovoice-heading"
-                  onClick={() => onChangeAutoVoice(!autoVoice)}
-                  className="flex min-h-[56px] w-full items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-left transition-colors hover:border-slate-300 dark:border-white/[0.1] dark:bg-black dark:hover:border-white/[0.2]"
-                >
-                  <div className="flex items-start gap-3">
-                    <Volume2 className="mt-0.5 h-4 w-4 shrink-0 text-[#9A580A] dark:text-[#E8B059]" />
-                    <div>
-                      <div
-                        id="autovoice-heading"
-                        className="font-[family-name:var(--font-display)] text-sm font-semibold text-slate-950 dark:text-white"
-                      >
-                        {t.autoVoiceLabel}
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-[#949DAE]">
-                        {t.autoVoiceDescription}
-                      </p>
+                {t.viewChatsBtn}
+              </button>
+            </div>
+
+            {/* Clear all chats */}
+            <div className="flex items-center justify-between gap-3.5 border-t border-[var(--line)] px-4 py-3.5">
+              {!confirmClear ? (
+                <>
+                  <div>
+                    <div className="text-[0.95rem] font-medium">{t.clearAllChatsTitle}</div>
+                    <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
+                      {t.clearAllChatsSubtitle}
                     </div>
                   </div>
-                  <span
-                    aria-hidden="true"
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-                      autoVoice
-                        ? "bg-[#B4690E] dark:bg-[#E8B059]"
-                        : "bg-slate-300 dark:bg-white/[0.18]"
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClear(true)}
+                    className="shrink-0 rounded-full border border-[var(--danger)] px-3.5 py-2 text-[0.85rem] font-medium text-[var(--danger)] transition-opacity hover:opacity-85"
                   >
-                    <span
-                      className={`inline-block h-4 w-4 rounded-full bg-white transition-transform dark:bg-black ${
-                        autoVoice ? "translate-x-6" : "translate-x-1"
-                      }`}
-                    />
-                  </span>
-                </button>
-              </section>
-            </>
-          ) : (
-            <section className="space-y-4">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-[#9A580A] dark:text-[#E8B059]" />
-                <h3 className="font-[family-name:var(--font-display)] text-sm font-semibold text-slate-950 dark:text-white">
-                  {t.termsTitle}
-                </h3>
-              </div>
-              <p className="text-xs leading-relaxed text-slate-600 dark:text-[#A3ACB9]">
-                {t.termsIntro}
-              </p>
-
-              <div className="space-y-3">
-                {t.termsPoints.map((point) => (
-                  <div
-                    key={point.title}
-                    className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 dark:border-white/[0.08] dark:bg-black"
-                  >
-                    <h4 className="text-sm font-semibold text-slate-950 dark:text-white">
-                      {point.title}
-                    </h4>
-                    <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-[#9CA5B5]">
-                      {point.body}
-                    </p>
+                    {t.clearBtn}
+                  </button>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <div className="text-[0.95rem] font-medium">{t.confirmDeleteTitle}</div>
+                    <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
+                      {t.confirmDeleteSubtitle}
+                    </div>
                   </div>
-                ))}
+                  <div className="flex shrink-0 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmClear(false)}
+                      className="rounded-full border border-[var(--line)] bg-[var(--panel)] px-3.5 py-2 text-[0.85rem] font-medium text-[var(--ink)]"
+                    >
+                      {t.confirmNo}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClearAllChats();
+                        setConfirmClear(false);
+                        showToast(t.toastCleared);
+                      }}
+                      className="rounded-full border border-[var(--danger)] bg-[var(--danger)] px-3.5 py-2 text-[0.85rem] font-medium text-white"
+                    >
+                      {t.confirmYes}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Read aloud */}
+            <div className="flex items-center justify-between gap-3.5 border-t border-[var(--line)] px-4 py-3.5">
+              <div>
+                <div className="text-[0.95rem] font-medium">{t.readAloudTitle}</div>
+                <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
+                  {t.readAloudSubtitle}
+                </div>
               </div>
-            </section>
-          )}
-        </div>
+              <AuraSwitch
+                checked={autoVoice}
+                onChange={onChangeAutoVoice}
+                ariaLabel={t.readAloudTitle}
+              />
+            </div>
+
+            {/* Voice input */}
+            <div className="flex items-center justify-between gap-3.5 border-t border-[var(--line)] px-4 py-3.5">
+              <div>
+                <div className="text-[0.95rem] font-medium">{t.voiceInputTitle}</div>
+                <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
+                  {t.voiceInputSubtitle}
+                </div>
+              </div>
+              <AuraSwitch
+                checked={voiceInputEnabled}
+                onChange={onChangeVoiceInputEnabled}
+                ariaLabel={t.voiceInputTitle}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 3: BEHAVIOR (Tone & Model removed as requested) */}
+        <section className="mt-[22px]">
+          <h2 className="mx-1.5 mb-2 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+            {t.sectionBehavior}
+          </h2>
+
+          <div className="overflow-hidden rounded-[20px] border border-[var(--line)] bg-[var(--glass)] backdrop-blur-md">
+            {/* Custom instructions */}
+            <div className="flex flex-col gap-2.5 px-4 py-3.5">
+              <div>
+                <div className="text-[0.95rem] font-medium">{t.customInstructionsTitle}</div>
+                <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">
+                  {t.customInstructionsSubtitle}
+                </div>
+              </div>
+              <textarea
+                value={customInstructions}
+                onChange={(e) => handleInstructionsChange(e.target.value)}
+                placeholder={t.customInstructionsPlaceholder}
+                aria-label={t.customInstructionsTitle}
+                className="h-[84px] w-full resize-none rounded-xl border border-[var(--line)] bg-[var(--panel)] px-3 py-2.5 text-[0.9rem] text-[var(--ink)] placeholder:text-[var(--muted)] focus:border-[var(--h2)] focus:outline-none"
+              />
+            </div>
+
+            {/* Response style */}
+            <div className="flex items-center justify-between gap-3.5 border-t border-[var(--line)] px-4 py-3.5">
+              <div className="text-[0.95rem] font-medium">{t.responseStyleLabel}</div>
+              <div className="flex gap-0.5 rounded-full border border-[var(--line)] bg-[var(--panel)] p-[3px]">
+                {(
+                  [
+                    { value: "short", label: t.styleShort },
+                    { value: "mid", label: t.styleMid },
+                    { value: "long", label: t.styleLong },
+                  ] as const
+                ).map((item) => {
+                  const active = responseStyle === item.value;
+                  return (
+                    <button
+                      key={item.value}
+                      type="button"
+                      onClick={() => onChangeResponseStyle(item.value)}
+                      className={`rounded-full px-3 py-1.5 text-[0.8rem] font-medium transition-all ${
+                        active ? "text-white" : "text-[var(--muted)] hover:text-[var(--ink)]"
+                      }`}
+                      style={
+                        active
+                          ? { background: "linear-gradient(135deg, var(--h1), var(--h3))" }
+                          : undefined
+                      }
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Memory */}
+            <div className="flex items-center justify-between gap-3.5 border-t border-[var(--line)] px-4 py-3.5">
+              <div>
+                <div className="text-[0.95rem] font-medium">{t.memoryTitle}</div>
+                <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">{t.memorySubtitle}</div>
+              </div>
+              <AuraSwitch
+                checked={memoryEnabled}
+                onChange={onChangeMemoryEnabled}
+                ariaLabel={t.memoryTitle}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* FOOTER + MADE BY KRISH (Extra section removed as requested) */}
+        <footer className="mt-7 space-y-1.5 text-center">
+          <p className="font-[family-name:var(--font-serif)] text-[0.85rem] italic text-[var(--muted)]">
+            {t.settingsFooterNote}
+          </p>
+          <p className="font-[family-name:var(--font-sans)] text-[0.82rem] font-semibold tracking-wide text-[var(--ink)]/80">
+            {t.madeByKrish}
+          </p>
+        </footer>
+      </div>
+
+      {/* Bottom Pill Toast */}
+      <div
+        role="status"
+        aria-live="polite"
+        className={`pointer-events-none fixed left-1/2 bottom-6 z-20 -translate-x-1/2 rounded-full border border-[var(--line)] bg-[var(--panel)] px-[18px] py-2.5 text-[0.85rem] text-[var(--ink)] shadow-lg transition-all duration-300 ${
+          toastText ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
+        }`}
+      >
+        {toastText ?? ""}
       </div>
     </div>
   );
