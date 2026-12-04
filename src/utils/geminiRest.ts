@@ -1,9 +1,11 @@
 import { GoogleGenAI } from "@google/genai";
 import type { Content } from "@google/genai";
 import {
-  GEMINI_MODEL,
   buildContents,
   buildSystemInstruction,
+  isTransientGeminiError,
+  parseGeminiErrorDetails,
+  runWithGeminiRetry,
 } from "../shared/celeaiPrompt";
 import type {
   SharedAppLanguage,
@@ -125,7 +127,7 @@ async function checkLiveBackend(): Promise<{ active: boolean; hasKey: boolean }>
   }
 }
 
-async function callBackendChat(params: {
+async function callBackendChatOnce(params: {
   prompt: string;
   history: SharedIncomingMessage[];
   language: SharedAppLanguage;
@@ -160,81 +162,72 @@ async function callBackendChat(params: {
   return data.text;
 }
 
-async function callSdkNonStreaming(params: {
-  apiKey: string;
+async function callBackendChat(params: {
   prompt: string;
   history: SharedIncomingMessage[];
   language: SharedAppLanguage;
   image?: SharedImageAttachment | null;
   signal: AbortSignal;
 }): Promise<string> {
-  if (params.signal.aborted) {
-    throw new DOMException("Aborted", "AbortError");
-  }
-  const ai = new GoogleGenAI({ apiKey: params.apiKey });
-  const contents = buildContents(params.history, params.prompt, params.image) as Content[];
-
   try {
-    const response = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents,
-      config: {
-        systemInstruction: buildSystemInstruction(params.language),
-      },
-    });
-    const text = response.text ?? "";
-    if (!text.trim()) {
-      throw new Error("Gemini returned an empty response.");
-    }
-    return text;
+    return await callBackendChatOnce(params);
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(msg);
-    const code = statusMatch ? Number(statusMatch[1]) : 500;
-    throw new Error(extractExactGoogleError(code, msg));
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    const { status, message } = parseGeminiErrorDetails(err);
+    if (!isTransientGeminiError(status, message)) {
+      throw err;
+    }
+    await new Promise<void>((resolve, reject) => {
+      if (params.signal.aborted) {
+        reject(new DOMException("Aborted", "AbortError"));
+        return;
+      }
+      const timer = window.setTimeout(resolve, 900);
+      params.signal.addEventListener(
+        "abort",
+        () => {
+          window.clearTimeout(timer);
+          reject(new DOMException("Aborted", "AbortError"));
+        },
+        { once: true }
+      );
+    });
+    return callBackendChatOnce(params);
   }
 }
 
-export async function askGemini(params: {
-  prompt: string;
-  history: SharedIncomingMessage[];
-  language: SharedAppLanguage;
-  image?: SharedImageAttachment | null;
+async function callDirectRestForModel(params: {
+  apiKey: string;
+  model: string;
+  requestBody: string;
+  attemptTimeoutMs: number;
   signal: AbortSignal;
 }): Promise<string> {
-  const apiKey = getClientGeminiApiKey();
-  const backend = await checkLiveBackend();
-
-  // 1. Inside Google AI Studio (or Vercel serverless backend with server key):
-  //    Use server-side @google/genai SDK non-streaming generateContent.
-  if (backend.active && backend.hasKey) {
-    return callBackendChat(params);
-  }
-
-  // 2. If no client environment API key is found, show clear error instead of broken fetch.
-  if (!apiKey) {
-    throw new Error("API Key missing in Vercel Environment Variables");
-  }
-
-  // 3. Direct non-streaming REST fetch to googleapis.com, with @google/genai SDK fallback.
-  const contents = buildContents(params.history, params.prompt, params.image);
-  const requestBody = JSON.stringify({
-    systemInstruction: {
-      parts: [{ text: buildSystemInstruction(params.language) }],
-    },
-    contents,
-  });
-
-  const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(
-    apiKey
+  const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${params.model}:generateContent?key=${encodeURIComponent(
+    params.apiKey
   )}`;
+
+  const attemptController = new AbortController();
+  const onParentAbort = () => attemptController.abort();
+  if (params.signal.aborted) {
+    throw new DOMException("Aborted", "AbortError");
+  }
+  params.signal.addEventListener("abort", onParentAbort, { once: true });
+
+  let timedOut = false;
+  const timer = window.setTimeout(() => {
+    timedOut = true;
+    attemptController.abort();
+  }, params.attemptTimeoutMs);
 
   try {
     const response = await fetch(restUrl, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: requestBody,
-      signal: params.signal,
+      body: params.requestBody,
+      signal: attemptController.signal,
     });
 
     if (response.ok) {
@@ -256,13 +249,126 @@ export async function askGemini(params: {
     const errBody = await response.text().catch(() => "");
     throw new Error(extractExactGoogleError(response.status, errBody));
   } catch (err) {
+    if (timedOut && !params.signal.aborted) {
+      throw new Error("HTTP 504 (DEADLINE_EXCEEDED): Gemini request timed out.");
+    }
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw err;
+    }
+    throw err;
+  } finally {
+    window.clearTimeout(timer);
+    params.signal.removeEventListener("abort", onParentAbort);
+  }
+}
+
+async function callSdkNonStreaming(params: {
+  apiKey: string;
+  prompt: string;
+  history: SharedIncomingMessage[];
+  language: SharedAppLanguage;
+  image?: SharedImageAttachment | null;
+  signal: AbortSignal;
+}): Promise<string> {
+  const ai = new GoogleGenAI({ apiKey: params.apiKey });
+  const contents = buildContents(params.history, params.prompt, params.image) as Content[];
+
+  return runWithGeminiRetry(async (model, attemptTimeoutMs) => {
+    if (params.signal.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+
+    let timerId: number | undefined;
+    try {
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        timerId = window.setTimeout(
+          () => reject(new Error("HTTP 504 (DEADLINE_EXCEEDED): Gemini request timed out.")),
+          attemptTimeoutMs
+        );
+      });
+
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model,
+          contents,
+          config: {
+            systemInstruction: buildSystemInstruction(params.language),
+          },
+        }),
+        timeoutPromise,
+      ]);
+
+      const text = response.text ?? "";
+      if (!text.trim()) {
+        throw new Error("Gemini returned an empty response.");
+      }
+      return text;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (msg.startsWith("HTTP ")) {
+        throw err instanceof Error ? err : new Error(msg);
+      }
+      const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(msg);
+      const code = statusMatch ? Number(statusMatch[1]) : 500;
+      throw new Error(extractExactGoogleError(code, msg));
+    } finally {
+      if (timerId !== undefined) {
+        window.clearTimeout(timerId);
+      }
+    }
+  }, params.signal);
+}
+
+export async function askGemini(params: {
+  prompt: string;
+  history: SharedIncomingMessage[];
+  language: SharedAppLanguage;
+  image?: SharedImageAttachment | null;
+  signal: AbortSignal;
+}): Promise<string> {
+  const apiKey = getClientGeminiApiKey();
+  const backend = await checkLiveBackend();
+
+  // 1. Inside Google AI Studio (or Vercel serverless backend with server key):
+  //    Use server-side @google/genai SDK with automatic retry + fallback models.
+  if (backend.active && backend.hasKey) {
+    return callBackendChat(params);
+  }
+
+  // 2. If no client environment API key is found, show clear error instead of broken fetch.
+  if (!apiKey) {
+    throw new Error("API Key missing in Vercel Environment Variables");
+  }
+
+  // 3. Direct non-streaming REST fetch with exponential retry & model fallback, plus SDK fallback.
+  const contents = buildContents(params.history, params.prompt, params.image);
+  const requestBody = JSON.stringify({
+    systemInstruction: {
+      parts: [{ text: buildSystemInstruction(params.language) }],
+    },
+    contents,
+  });
+
+  try {
+    return await runWithGeminiRetry(
+      (model, attemptTimeoutMs) =>
+        callDirectRestForModel({
+          apiKey,
+          model,
+          requestBody,
+          attemptTimeoutMs,
+          signal: params.signal,
+        }),
+      params.signal
+    );
+  } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw err;
     }
     if (err instanceof Error && err.message.startsWith("HTTP ")) {
       throw err;
     }
-    // Direct REST fetch failed (e.g., network/Failed to fetch) -> fallback to @google/genai SDK
+    // Direct REST fetch failed at network layer -> fallback to @google/genai SDK
   }
 
   return callSdkNonStreaming({

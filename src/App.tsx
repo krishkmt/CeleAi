@@ -79,7 +79,7 @@ interface WindowWithSpeech extends Window {
   webkitSpeechRecognition?: SpeechRecognitionConstructor;
 }
 
-const CLIENT_TIMEOUT_MS = 50000;
+const CLIENT_TIMEOUT_MS = 65000;
 
 export default function App() {
   const [chats, setChats] = useState<ChatSession[]>(() => loadChats());

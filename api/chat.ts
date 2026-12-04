@@ -2,12 +2,12 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { GoogleGenAI } from "@google/genai";
 import type { Content } from "@google/genai";
 import {
-  GEMINI_MODEL,
-  STREAM_TIMEOUT_MS,
   buildContents,
   buildSystemInstruction,
   getDefaultImagePrompt,
   normalizeLanguage,
+  parseGeminiErrorDetails,
+  runWithGeminiRetry,
 } from "../src/shared/celeaiPrompt.ts";
 import type {
   SharedAppLanguage,
@@ -62,23 +62,25 @@ function getGeminiClient(): GoogleGenAI {
   });
 }
 
-async function generateWithTimeout(
+async function generateSingleAttempt(
   ai: GoogleGenAI,
+  model: string,
   contents: Content[],
-  language: SharedAppLanguage
+  language: SharedAppLanguage,
+  attemptTimeoutMs: number
 ): Promise<string> {
   let timerId: ReturnType<typeof setTimeout> | undefined;
 
   try {
     const timeoutPromise = new Promise<never>((_, reject) => {
       timerId = setTimeout(
-        () => reject(new Error("Gemini request timed out after 45 seconds.")),
-        STREAM_TIMEOUT_MS
+        () => reject(new Error("Gemini request timed out.")),
+        attemptTimeoutMs
       );
     });
 
     const callPromise = ai.models.generateContent({
-      model: GEMINI_MODEL,
+      model,
       contents,
       config: {
         systemInstruction: buildSystemInstruction(language),
@@ -96,6 +98,16 @@ async function generateWithTimeout(
       clearTimeout(timerId);
     }
   }
+}
+
+async function generateWithTimeout(
+  ai: GoogleGenAI,
+  contents: Content[],
+  language: SharedAppLanguage
+): Promise<string> {
+  return runWithGeminiRetry((model, attemptTimeoutMs) =>
+    generateSingleAttempt(ai, model, contents, language, attemptTimeoutMs)
+  );
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse) {
@@ -137,24 +149,9 @@ export default async function handler(req: VercelRequest, res: ServerResponse) {
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ text }));
   } catch (err) {
-    const raw = err instanceof Error ? err.message : String(err);
-    let status = 500;
-    let message = raw || "Unknown error from Gemini API.";
-    try {
-      const parsed = JSON.parse(raw) as {
-        error?: { code?: number; message?: string; status?: string };
-      };
-      if (parsed?.error?.message) {
-        status = typeof parsed.error.code === "number" ? parsed.error.code : 500;
-        const statusTag = parsed.error.status ? ` (${parsed.error.status})` : "";
-        message = `HTTP ${status}${statusTag}: ${parsed.error.message}`;
-      }
-    } catch {
-      const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(raw);
-      status = statusMatch ? Number(statusMatch[1]) : 500;
-    }
-    res.statusCode = status;
+    const formatted = parseGeminiErrorDetails(err);
+    res.statusCode = formatted.status;
     res.setHeader("Content-Type", "application/json");
-    res.end(JSON.stringify({ error: message }));
+    res.end(JSON.stringify({ error: formatted.message }));
   }
 }

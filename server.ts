@@ -8,11 +8,12 @@ import { GoogleGenAI } from "@google/genai";
 import type { Content } from "@google/genai";
 import {
   GEMINI_MODEL,
-  STREAM_TIMEOUT_MS,
   buildContents,
   buildSystemInstruction,
   getDefaultImagePrompt,
   normalizeLanguage,
+  parseGeminiErrorDetails,
+  runWithGeminiRetry,
 } from "./src/shared/celeaiPrompt.ts";
 import type {
   SharedAppLanguage,
@@ -78,23 +79,25 @@ function extractExactErrorMessage(err: unknown): { status: number; message: stri
   return { status, message: cleanMessage };
 }
 
-async function generateWithTimeout(
+async function generateSingleAttempt(
   ai: GoogleGenAI,
+  model: string,
   contents: Content[],
-  language: SharedAppLanguage
+  language: SharedAppLanguage,
+  attemptTimeoutMs: number
 ): Promise<string> {
   let timerId: ReturnType<typeof setTimeout> | undefined;
 
   try {
     const timeoutPromise = new Promise<never>((_, reject) => {
       timerId = setTimeout(
-        () => reject(new Error("Gemini request timed out after 45 seconds.")),
-        STREAM_TIMEOUT_MS
+        () => reject(new Error("Gemini request timed out.")),
+        attemptTimeoutMs
       );
     });
 
     const callPromise = ai.models.generateContent({
-      model: GEMINI_MODEL,
+      model,
       contents,
       config: {
         systemInstruction: buildSystemInstruction(language),
@@ -112,6 +115,16 @@ async function generateWithTimeout(
       clearTimeout(timerId);
     }
   }
+}
+
+async function generateWithTimeout(
+  ai: GoogleGenAI,
+  contents: Content[],
+  language: SharedAppLanguage
+): Promise<string> {
+  return runWithGeminiRetry((model, attemptTimeoutMs) =>
+    generateSingleAttempt(ai, model, contents, language, attemptTimeoutMs)
+  );
 }
 
 async function startServer() {
@@ -146,7 +159,7 @@ async function startServer() {
       const text = await generateWithTimeout(ai, contents, language);
       res.status(200).json({ text });
     } catch (err) {
-      const formatted = extractExactErrorMessage(err);
+      const formatted = parseGeminiErrorDetails(err);
       console.error("[CeleAI /api/chat error]", err);
       res.status(formatted.status).json({ error: formatted.message });
     }

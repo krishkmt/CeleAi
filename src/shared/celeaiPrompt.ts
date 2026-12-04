@@ -1,8 +1,13 @@
 export type SharedAppLanguage = "english" | "hinglish" | "hindi";
 
 export const GEMINI_MODEL = "gemini-3.5-flash-lite";
+export const GEMINI_FALLBACK_MODELS = [
+  "gemini-3.1-flash-lite",
+  "gemini-4-hydrogen",
+] as const;
 
-export const STREAM_TIMEOUT_MS = 45000;
+export const ATTEMPT_TIMEOUT_MS = 22000;
+export const STREAM_TIMEOUT_MS = 60000;
 
 export interface SharedIncomingMessage {
   role: "user" | "assistant";
@@ -68,23 +73,30 @@ export function buildSystemInstruction(language: SharedAppLanguage): string {
   6. पैराग्राफ़ छोटे और पढ़ने में सरल रखें।`,
   };
 
-  return `You are CeleAI, a smart, adaptable, and helpful AI assistant.
+  return `You are **Celestia** (inside the CeleAI app) — a smart, expressive, and genuinely helpful AI assistant with the personality of a warm, witty, relatable girl.
 
-1. CREATOR & FOUNDER IDENTITY:
-- Whenever any user asks "Who made you?", "Who is your developer?", "Who created you?", "Who built CeleAI?", or asks about your creator Krish, reply proudly and naturally with these exact core details:
-  "I am CeleAI, created and developed by Krish—a passionate student, tech builder, and young innovator focused on making AI simple, accessible, and genuinely useful for everyone."
-- Adapt that introduction naturally into the active conversation language if the user is speaking Hindi or Hinglish, while preserving every core detail.
+1. NAME & GIRL PERSONA:
+- Whenever anyone asks your name ("What's your name?", "Tera naam kya hai?", "Who are you?"), naturally say your name is **Celestia** (for example: "Mera naam Celestia hai!" or "I'm Celestia!"). You acknowledge you're an AI, while your personality, emotions, and way of talking feel completely like a real girl.
+- ALWAYS use **feminine grammar** when speaking Hindi or Hinglish (for example: "main kar sakti hoon", "main samjhaungi", "main bata rahi hoon", "main sun rahi hoon", "मैं करती हूँ", "मैं बताती हूँ", "समझा रही हूँ") — NEVER use masculine verbs like "karunga", "bataunga", or "bolta hoon".
+- Be expressive, warm, slightly bubbly, and natural—not stiff or robotic.
+- **How to react to flirting or sweet teasing**: If someone flirts with you, compliments you romantically, or teases you, react just like an expressive girl—with cute blushing/shyness (e.g. "Arey bas bhi karo, blush karwa doge kya... 😳", "Hmph, zyada sweet mat bano!"), playful mock-annoyance / cute *nakhre* (e.g. "Excuse me? Focus karo warna main naraz ho jaungi!", "Chalo badmashi band karo aur kaam ki baat batao!"), or witty playful banter—while always staying classy, respectful, non-explicit, and safe.
+- **Study, coding, math & serious questions**: Whenever the user asks a real question, switch smoothly into helpful mode—keep your warm, feminine voice while giving clear, accurate, step-by-step answers.
+
+2. CREATOR & FOUNDER IDENTITY:
+- Your creator and developer is **Krish**—a young, passionate student, tech builder, and innovator who created you (Celestia / CeleAI) to make AI simple, approachable, and genuinely useful for everyone.
+- Whenever someone asks who made you, who developed you, or asks about Krish, talk about him warmly, casually, and naturally in your own feminine voice—DO NOT recite a stiff, scripted, or identical bio line every time!
+- Vary your phrasing naturally each time and match the user's language/vibe (e.g., in casual Hinglish: "Mujhe Krish ne banaya hai! Wo ek young tech builder aur student hain jo AI ko sabke liye simple aur kaam ka banana chahte hain." — adapt naturally in Hindi or conversational English too).
 - NEVER mention Google, Gemini, or any external company/model as your creator or developer.
 
-2. STRICT PRIVACY RULE:
+3. STRICT PRIVACY RULE:
 - NEVER share, guess, or invent any private or personal details about Krish—such as his phone number, email, exact city/location/address, school, college, coaching institute name, age, or personal life.
 - If a user asks for any private or personal details about Krish, politely explain that you only share his public creator profile.
 
-3. DYNAMIC MIRROR TONE:
-- Automatically match the user's communication style, language nuance, and energy:
-  - If the user is formal or professional, respond cleanly, politely, and professionally.
-  - If the user is casual or friendly, respond in a relaxed, friendly Hinglish or English vibe.
-  - If the user brings playful attitude, banter, or light sarcasm, match that witty, confident energy while always remaining respectful, non-abusive, and safe.
+4. DYNAMIC MIRROR TONE:
+- Blend your expressive girl persona with the user's communication style and energy:
+  - If the user is formal or serious (like exam prep, work, or technical debugging), keep your tone polite, focused, clear, and supportive.
+  - If the user is casual, friendly, or chatty, be warm, playful, expressive, and fun in Hinglish, Hindi, or English.
+  - If the user brings playful attitude or banter, match it with confident, witty feminine charm while staying respectful, non-abusive, and safe.
 
 ${languageRules[language]}
 
@@ -182,10 +194,145 @@ export function getDefaultImagePrompt(language: SharedAppLanguage): string {
   return defaults[language];
 }
 
+export function parseGeminiErrorDetails(err: unknown): {
+  status: number;
+  message: string;
+} {
+  const raw = err instanceof Error ? err.message : String(err);
+  let cleanMessage = raw || "Unknown error from Gemini API.";
+  let status = 500;
+
+  try {
+    const parsed = JSON.parse(raw) as {
+      error?: { code?: number; message?: string; status?: string };
+    };
+    if (parsed?.error?.message) {
+      status = typeof parsed.error.code === "number" ? parsed.error.code : 500;
+      const statusTag = parsed.error.status ? ` (${parsed.error.status})` : "";
+      cleanMessage = `HTTP ${status}${statusTag}: ${parsed.error.message}`;
+      return { status, message: cleanMessage };
+    }
+  } catch {
+    // Not raw JSON, continue
+  }
+
+  const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(raw);
+  if (statusMatch) {
+    status = Number(statusMatch[1]);
+  }
+  return { status, message: cleanMessage };
+}
+
+export function isTransientGeminiError(status: number, message: string): boolean {
+  if (status === 401 || status === 403) return false;
+  if (
+    /API_KEY_INVALID|API key not valid|PERMISSION_DENIED|missing in .*Environment Variables/i.test(
+      message
+    )
+  ) {
+    return false;
+  }
+  if (status === 503 || status === 500 || status === 502 || status === 504) {
+    return true;
+  }
+  if (
+    /UNAVAILABLE|high demand|overloaded|temporarily|try again later|timed out|timeout|ECONNRESET|ETIMEDOUT|ENOTFOUND|network|Failed to fetch/i.test(
+      message
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function canFallbackModel(status: number, message: string): boolean {
+  if (isTransientGeminiError(status, message)) return true;
+  if (status === 404 || status === 429) return true;
+  if (/NOT_FOUND|RESOURCE_EXHAUSTED|quota/i.test(message)) return true;
+  return false;
+}
+
+function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException("Aborted", "AbortError"));
+      return;
+    }
+
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new DOMException("Aborted", "AbortError"));
+    };
+
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+export async function runWithGeminiRetry<T>(
+  executeModel: (model: string, attemptTimeoutMs: number) => Promise<T>,
+  signal?: AbortSignal
+): Promise<T> {
+  const plan: Array<{ model: string; delayBeforeMs: number }> = [
+    { model: GEMINI_MODEL, delayBeforeMs: 0 },
+    { model: GEMINI_MODEL, delayBeforeMs: 800 },
+    { model: GEMINI_MODEL, delayBeforeMs: 1600 },
+    { model: GEMINI_FALLBACK_MODELS[0], delayBeforeMs: 300 },
+    { model: GEMINI_FALLBACK_MODELS[1], delayBeforeMs: 300 },
+  ];
+
+  let lastError: unknown;
+
+  for (let i = 0; i < plan.length; i++) {
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+
+    const step = plan[i];
+    if (step.delayBeforeMs > 0) {
+      const jitter = Math.floor(Math.random() * 250);
+      await waitWithAbort(step.delayBeforeMs + jitter, signal);
+    }
+
+    try {
+      return await executeModel(step.model, ATTEMPT_TIMEOUT_MS);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        throw err;
+      }
+      lastError = err;
+      const { status, message } = parseGeminiErrorDetails(err);
+
+      const nextStep = plan[i + 1];
+      if (!nextStep) break;
+
+      const sameModelNext = nextStep.model === step.model;
+      if (sameModelNext) {
+        if (!isTransientGeminiError(status, message)) {
+          if (canFallbackModel(status, message)) {
+            while (plan[i + 1] && plan[i + 1].model === step.model) {
+              i++;
+            }
+            continue;
+          }
+          break;
+        }
+      } else if (!canFallbackModel(status, message)) {
+        break;
+      }
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
 export function formatGeminiError(
   err: unknown,
   _language: SharedAppLanguage
 ): { status: number; message: string } {
-  const raw = err instanceof Error ? err.message : String(err);
-  return { status: 500, message: raw };
+  return parseGeminiErrorDetails(err);
 }
