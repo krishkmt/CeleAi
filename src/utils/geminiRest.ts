@@ -1,7 +1,7 @@
 import { GoogleGenAI } from "@google/genai";
 import type { Content } from "@google/genai";
 import {
-  MODEL_CANDIDATES,
+  GEMINI_MODEL,
   buildContents,
   buildSystemInstruction,
 } from "../shared/celeaiPrompt";
@@ -11,14 +11,12 @@ import type {
   SharedIncomingMessage,
 } from "../shared/celeaiPrompt";
 
-declare const process:
-  | {
-      env?: {
-        GEMINI_API_KEY?: string;
-        API_KEY?: string;
-      };
-    }
-  | undefined;
+declare const process: {
+  env: {
+    GEMINI_API_KEY?: string;
+    API_KEY?: string;
+  };
+};
 
 function isValidKeyValue(val: string | undefined): val is string {
   if (!val) return false;
@@ -45,16 +43,21 @@ export function getClientGeminiApiKey(): string {
   }
 
   try {
-    if (typeof process !== "undefined" && process?.env) {
-      if (isValidKeyValue(process.env.GEMINI_API_KEY)) {
-        return process.env.GEMINI_API_KEY.trim();
-      }
-      if (isValidKeyValue(process.env.API_KEY)) {
-        return process.env.API_KEY.trim();
-      }
+    const definedGeminiKey = process.env.GEMINI_API_KEY;
+    if (isValidKeyValue(definedGeminiKey)) {
+      return definedGeminiKey.trim();
     }
   } catch {
-    // Ignore if process is unavailable
+    // Ignore if process is not defined
+  }
+
+  try {
+    const definedApiKey = process.env.API_KEY;
+    if (isValidKeyValue(definedApiKey)) {
+      return definedApiKey.trim();
+    }
+  } catch {
+    // Ignore if process is not defined
   }
 
   return "";
@@ -165,44 +168,31 @@ async function callSdkNonStreaming(params: {
   image?: SharedImageAttachment | null;
   signal: AbortSignal;
 }): Promise<string> {
+  if (params.signal.aborted) {
+    throw new DOMException("Aborted", "AbortError");
+  }
   const ai = new GoogleGenAI({ apiKey: params.apiKey });
   const contents = buildContents(params.history, params.prompt, params.image) as Content[];
-  let lastError: unknown;
 
-  for (let i = 0; i < MODEL_CANDIDATES.length; i++) {
-    if (params.signal.aborted) {
-      throw new DOMException("Aborted", "AbortError");
+  try {
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents,
+      config: {
+        systemInstruction: buildSystemInstruction(params.language),
+      },
+    });
+    const text = response.text ?? "";
+    if (!text.trim()) {
+      throw new Error("Gemini returned an empty response.");
     }
-    const model = MODEL_CANDIDATES[i];
-    try {
-      const response = await ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: buildSystemInstruction(params.language),
-        },
-      });
-      const text = response.text ?? "";
-      if (!text.trim()) {
-        throw new Error("Gemini returned an empty response.");
-      }
-      return text;
-    } catch (err) {
-      lastError = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const shouldFallback =
-        i < MODEL_CANDIDATES.length - 1 &&
-        (msg.includes("404") || msg.includes("NOT_FOUND"));
-      if (!shouldFallback) {
-        const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(msg);
-        const code = statusMatch ? Number(statusMatch[1]) : 500;
-        throw new Error(extractExactGoogleError(code, msg));
-      }
-    }
+    return text;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const statusMatch = /\b(400|401|403|404|429|500|502|503|504)\b/.exec(msg);
+    const code = statusMatch ? Number(statusMatch[1]) : 500;
+    throw new Error(extractExactGoogleError(code, msg));
   }
-
-  const finalMsg = lastError instanceof Error ? lastError.message : String(lastError);
-  throw new Error(extractExactGoogleError(500, finalMsg));
 }
 
 export async function askGemini(params: {
@@ -235,7 +225,7 @@ export async function askGemini(params: {
     contents,
   });
 
-  const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_CANDIDATES[0]}:generateContent?key=${encodeURIComponent(
+  const restUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(
     apiKey
   )}`;
 
@@ -264,22 +254,15 @@ export async function askGemini(params: {
     }
 
     const errBody = await response.text().catch(() => "");
-    const exactError = extractExactGoogleError(response.status, errBody);
-
-    // If model 404 (e.g., sandbox), try SDK fallback across MODEL_CANDIDATES;
-    // otherwise immediately show Google's exact HTTP error message.
-    if (response.status !== 404) {
-      throw new Error(exactError);
-    }
+    throw new Error(extractExactGoogleError(response.status, errBody));
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
       throw err;
     }
-    // If we already threw a structured Google HTTP error (non-404), propagate it directly
     if (err instanceof Error && err.message.startsWith("HTTP ")) {
       throw err;
     }
-    // Otherwise direct REST fetch failed (e.g., network/Failed to fetch) -> fallback to @google/genai SDK
+    // Direct REST fetch failed (e.g., network/Failed to fetch) -> fallback to @google/genai SDK
   }
 
   return callSdkNonStreaming({

@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { GoogleGenAI } from "@google/genai";
 import type { Content } from "@google/genai";
 import {
-  MODEL_CANDIDATES,
+  GEMINI_MODEL,
   STREAM_TIMEOUT_MS,
   buildContents,
   buildSystemInstruction,
@@ -67,54 +67,35 @@ async function generateWithTimeout(
   contents: Content[],
   language: SharedAppLanguage
 ): Promise<string> {
-  let lastError: unknown;
+  let timerId: ReturnType<typeof setTimeout> | undefined;
 
-  for (let i = 0; i < MODEL_CANDIDATES.length; i++) {
-    const model = MODEL_CANDIDATES[i];
-    let timerId: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timerId = setTimeout(
+        () => reject(new Error("Gemini request timed out after 45 seconds.")),
+        STREAM_TIMEOUT_MS
+      );
+    });
 
-    try {
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        timerId = setTimeout(
-          () => reject(new Error("Gemini request timed out after 45 seconds.")),
-          STREAM_TIMEOUT_MS
-        );
-      });
+    const callPromise = ai.models.generateContent({
+      model: GEMINI_MODEL,
+      contents,
+      config: {
+        systemInstruction: buildSystemInstruction(language),
+      },
+    });
 
-      const callPromise = ai.models.generateContent({
-        model,
-        contents,
-        config: {
-          systemInstruction: buildSystemInstruction(language),
-        },
-      });
-
-      const response = await Promise.race([callPromise, timeoutPromise]);
-      const text = response.text ?? "";
-      if (!text.trim()) {
-        throw new Error("Gemini returned an empty response.");
-      }
-      return text;
-    } catch (err) {
-      lastError = err;
-      const msg = err instanceof Error ? err.message : String(err);
-      const shouldFallback =
-        i < MODEL_CANDIDATES.length - 1 &&
-        (msg.includes("404") ||
-          msg.includes("NOT_FOUND") ||
-          msg.includes("429") ||
-          msg.includes("RESOURCE_EXHAUSTED"));
-      if (!shouldFallback) {
-        throw err;
-      }
-    } finally {
-      if (timerId !== undefined) {
-        clearTimeout(timerId);
-      }
+    const response = await Promise.race([callPromise, timeoutPromise]);
+    const text = response.text ?? "";
+    if (!text.trim()) {
+      throw new Error("Gemini returned an empty response.");
+    }
+    return text;
+  } finally {
+    if (timerId !== undefined) {
+      clearTimeout(timerId);
     }
   }
-
-  throw lastError;
 }
 
 export default async function handler(req: VercelRequest, res: ServerResponse) {

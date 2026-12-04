@@ -1,9 +1,6 @@
 export type SharedAppLanguage = "english" | "hinglish" | "hindi";
 
-export const MODEL_CANDIDATES = [
-  "gemini-2.5-flash",
-  "gemini-4-hydrogen",
-] as const;
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export const STREAM_TIMEOUT_MS = 45000;
 
