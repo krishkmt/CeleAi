@@ -15,6 +15,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { Analytics } from "@vercel/analytics/react";
 import { EmptyState } from "./components/EmptyState";
 import { GalaxySky } from "./components/GalaxySky";
 import { MessageItem } from "./components/MessageItem";
@@ -1123,6 +1124,7 @@ export default function App() {
           setMusicSettings((prev) => ({ ...prev, volume }))
         }
       />
+      <Analytics />
     </div>
   );
 }
