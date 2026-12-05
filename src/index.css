@@ -35,6 +35,7 @@
   --glass: rgba(255, 255, 255, 0.06);
   --line: rgba(255, 255, 255, 0.13);
   --danger: #ff6b6b;
+  --star: 255, 255, 255;
   --chat-font-size: 16px;
   color-scheme: dark;
 }
@@ -48,6 +49,7 @@ html:not(.dark) {
   --glass: rgba(255, 255, 255, 0.75);
   --line: rgba(60, 40, 140, 0.16);
   --danger: #d63a3a;
+  --star: 90, 70, 170;
   color-scheme: light;
 }
 
@@ -60,6 +62,7 @@ html.dark {
   --glass: rgba(255, 255, 255, 0.06);
   --line: rgba(255, 255, 255, 0.13);
   --danger: #ff6b6b;
+  --star: 255, 255, 255;
   color-scheme: dark;
 }
 
@@ -84,7 +87,7 @@ html.dark {
   height: 60vmax;
   border-radius: 50%;
   filter: blur(90px);
-  opacity: 0.26;
+  opacity: 0.28;
   pointer-events: none;
   z-index: 0;
   transition: background-color 1.4s ease;
@@ -102,7 +105,7 @@ html.dark {
   right: -25vmax;
 }
 
-/* Morphing Aura Orb */
+/* Morphing Galaxy Aura Orb */
 .aura-orb {
   position: relative;
 }
@@ -116,11 +119,12 @@ html.dark {
     radial-gradient(circle at 72% 72%, var(--h2), transparent 60%),
     var(--h1);
   animation: aura-morph 7s ease-in-out infinite;
+  filter: saturate(1.2);
 }
 
 .aura-orb i + i {
   inset: -8px;
-  filter: blur(20px);
+  filter: blur(22px);
   opacity: 0.65;
 }
 
@@ -159,12 +163,13 @@ html.dark {
   padding-left: 14px;
   border-left: 2px solid;
   border-image: linear-gradient(var(--h2), var(--h1) 60%, transparent) 1;
+  text-shadow: 0 1px 10px var(--bg);
 }
 
 /* Scroll stage top soft fade mask */
 .aura-chat-mask {
-  -webkit-mask-image: linear-gradient(transparent, #000 20px);
-  mask-image: linear-gradient(transparent, #000 20px);
+  -webkit-mask-image: linear-gradient(transparent, #000 22px);
+  mask-image: linear-gradient(transparent, #000 22px);
 }
 
 /* Three bouncing mood-colored dots */
@@ -213,8 +218,8 @@ html.dark {
   background: linear-gradient(120deg, var(--h1), var(--h2), var(--h3), var(--h1));
   background-size: 300% 100%;
   animation: aura-shimmer 6s linear infinite;
-  opacity: 0.72;
-  transition: opacity 0.25s ease;
+  opacity: 0.62;
+  transition: opacity 0.3s ease;
 }
 
 .aura-bar:focus-within,

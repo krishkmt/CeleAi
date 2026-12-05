@@ -102,6 +102,10 @@ export interface TranslationBundle {
   styleLong: string;
   memoryTitle: string;
   memorySubtitle: string;
+  sectionMusic: string;
+  musicLabel: string;
+  musicSubtitle: string;
+  musicVolumeLabel: string;
   toastSaved: string;
   toastInstructionsSaved: string;
   toastCleared: string;
@@ -217,6 +221,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     styleLong: "Detail",
     memoryTitle: "Memory",
     memorySubtitle: "Remember earlier messages in the conversation",
+    sectionMusic: "Music",
+    musicLabel: "Music",
+    musicSubtitle: "Soft, soothing ambient background music",
+    musicVolumeLabel: "Volume",
     toastSaved: "Saved",
     toastInstructionsSaved: "Instructions saved",
     toastCleared: "All chats cleared",
@@ -365,6 +373,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     styleLong: "Detail",
     memoryTitle: "Memory",
     memorySubtitle: "CeleAi tumhari baatein yaad rakhega",
+    sectionMusic: "Music",
+    musicLabel: "Music",
+    musicSubtitle: "Soft, dil ko chhoone wali background music",
+    musicVolumeLabel: "Volume",
     toastSaved: "Save ho gaya",
     toastInstructionsSaved: "Instructions save ho gayi",
     toastCleared: "Saari chats clear ho gayi",
@@ -511,6 +523,10 @@ export const TRANSLATIONS: Record<AppLanguage, TranslationBundle> = {
     styleLong: "विस्तार",
     memoryTitle: "मेमोरी",
     memorySubtitle: "बातचीत में पुरानी बातें याद रखेगा",
+    sectionMusic: "संगीत (Music)",
+    musicLabel: "Music",
+    musicSubtitle: "सुकून देने वाला हल्का बैकग्राउंड म्यूज़िक",
+    musicVolumeLabel: "आवाज़ (Volume)",
     toastSaved: "सेव हो गया",
     toastInstructionsSaved: "निर्देश सेव हो गए",
     toastCleared: "सभी चैट साफ़ हो गईं",

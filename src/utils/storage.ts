@@ -19,6 +19,12 @@ const VOICE_INPUT_STORAGE_KEY = "celeai_voiceinput_v1";
 const CUSTOM_INSTRUCTIONS_KEY = "celeai_custom_inst_v1";
 const RESPONSE_STYLE_KEY = "celeai_response_style_v1";
 const MEMORY_ENABLED_KEY = "celeai_memory_v1";
+const MUSIC_SETTINGS_KEY = "celeai_music_v1";
+
+export interface MusicSettings {
+  enabled: boolean;
+  volume: number;
+}
 
 export function createId(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -237,6 +243,30 @@ export function loadMemoryEnabled(): boolean {
 export function saveMemoryEnabled(enabled: boolean): void {
   try {
     localStorage.setItem(MEMORY_ENABLED_KEY, enabled ? "true" : "false");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function loadMusicSettings(): MusicSettings {
+  try {
+    const raw = localStorage.getItem(MUSIC_SETTINGS_KEY);
+    if (!raw) return { enabled: true, volume: 0.5 };
+    const parsed = JSON.parse(raw) as Partial<MusicSettings>;
+    const enabled = typeof parsed.enabled === "boolean" ? parsed.enabled : true;
+    const volume =
+      typeof parsed.volume === "number" && Number.isFinite(parsed.volume)
+        ? Math.min(1, Math.max(0, parsed.volume))
+        : 0.5;
+    return { enabled, volume };
+  } catch {
+    return { enabled: true, volume: 0.5 };
+  }
+}
+
+export function saveMusicSettings(settings: MusicSettings): void {
+  try {
+    localStorage.setItem(MUSIC_SETTINGS_KEY, JSON.stringify(settings));
   } catch {
     // Ignore storage errors
   }

@@ -16,9 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { EmptyState } from "./components/EmptyState";
+import { GalaxySky } from "./components/GalaxySky";
 import { MessageItem } from "./components/MessageItem";
 import { SettingsModal } from "./components/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
+import { useAmbientMusic } from "./hooks/useAmbientMusic";
 import { TRANSLATIONS } from "./i18n/translations";
 import type {
   AppLanguage,
@@ -48,6 +50,7 @@ import {
   loadFontSize,
   loadLanguage,
   loadMemoryEnabled,
+  loadMusicSettings,
   loadResponseStyle,
   loadTheme,
   loadVoiceInput,
@@ -58,10 +61,12 @@ import {
   saveFontSize,
   saveLanguage,
   saveMemoryEnabled,
+  saveMusicSettings,
   saveResponseStyle,
   saveTheme,
   saveVoiceInput,
 } from "./utils/storage";
+import type { MusicSettings } from "./utils/storage";
 
 interface SpeechRecognitionResultItem {
   transcript: string;
@@ -124,7 +129,10 @@ export default function App() {
   );
   const [responseStyle, setResponseStyle] = useState<ResponseStyle>(() => loadResponseStyle());
   const [memoryEnabled, setMemoryEnabled] = useState<boolean>(() => loadMemoryEnabled());
+  const [musicSettings, setMusicSettings] = useState<MusicSettings>(() => loadMusicSettings());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+
+  useAmbientMusic(musicSettings.enabled, musicSettings.volume);
 
   const [input, setInput] = useState("");
   const [attachedImage, setAttachedImage] = useState<ImageAttachment | null>(null);
@@ -232,6 +240,10 @@ export default function App() {
   useEffect(() => {
     saveMemoryEnabled(memoryEnabled);
   }, [memoryEnabled]);
+
+  useEffect(() => {
+    saveMusicSettings(musicSettings);
+  }, [musicSettings]);
 
   const stopSpeaking = useCallback(() => {
     if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -777,9 +789,10 @@ export default function App() {
 
   return (
     <div className="relative flex h-[100dvh] w-full overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
-      {/* Ambient Aura Glows */}
+      {/* Ambient Aura Glows & Galaxy Starfield */}
       <div className="aura-ambient-1" aria-hidden="true" />
       <div className="aura-ambient-2" aria-hidden="true" />
+      <GalaxySky resolvedTheme={resolvedTheme} />
 
       <Sidebar
         chats={chats}
@@ -859,20 +872,24 @@ export default function App() {
             </button>
           </div>
 
-          {/* Living Morphing Aura Orb */}
+          {/* Living Morphing Galaxy Orb */}
           <button
             type="button"
             onClick={handleNewChat}
             aria-label={t.newChat}
             className="mt-1 focus:outline-none"
           >
-            <div className={`aura-orb h-14 w-14 sm:h-[70px] sm:w-[70px] ${isStreaming ? "think" : ""}`}>
+            <div
+              className={`aura-orb h-[66px] w-[66px] sm:h-[78px] sm:w-[78px] ${
+                isStreaming ? "think" : ""
+              }`}
+            >
               <i />
               <i />
             </div>
           </button>
 
-          <strong className="mt-2 font-[family-name:var(--font-sans)] text-[15px] sm:text-[16px] font-bold tracking-[0.04em] text-[var(--ink)]">
+          <strong className="mt-2 font-[family-name:var(--font-sans)] text-[18px] font-bold tracking-[0.02em] text-[var(--ink)]">
             {t.appName}
           </strong>
           <div
@@ -1081,6 +1098,8 @@ export default function App() {
         customInstructions={customInstructions}
         responseStyle={responseStyle}
         memoryEnabled={memoryEnabled}
+        musicEnabled={musicSettings.enabled}
+        musicVolume={musicSettings.volume}
         chatCount={chats.length}
         t={t}
         onClose={() => setIsSettingsOpen(false)}
@@ -1097,6 +1116,12 @@ export default function App() {
         onChangeCustomInstructions={setCustomInstructions}
         onChangeResponseStyle={setResponseStyle}
         onChangeMemoryEnabled={setMemoryEnabled}
+        onChangeMusicEnabled={(enabled) =>
+          setMusicSettings((prev) => ({ ...prev, enabled }))
+        }
+        onChangeMusicVolume={(volume) =>
+          setMusicSettings((prev) => ({ ...prev, volume }))
+        }
       />
     </div>
   );

@@ -18,6 +18,8 @@ interface SettingsModalProps {
   customInstructions: string;
   responseStyle: ResponseStyle;
   memoryEnabled: boolean;
+  musicEnabled: boolean;
+  musicVolume: number;
   chatCount: number;
   t: TranslationBundle;
   onClose: () => void;
@@ -31,6 +33,8 @@ interface SettingsModalProps {
   onChangeCustomInstructions: (text: string) => void;
   onChangeResponseStyle: (style: ResponseStyle) => void;
   onChangeMemoryEnabled: (enabled: boolean) => void;
+  onChangeMusicEnabled: (enabled: boolean) => void;
+  onChangeMusicVolume: (volume: number) => void;
 }
 
 function AuraSwitch({
@@ -80,6 +84,8 @@ export function SettingsModal({
   customInstructions,
   responseStyle,
   memoryEnabled,
+  musicEnabled,
+  musicVolume,
   chatCount,
   t,
   onClose,
@@ -93,6 +99,8 @@ export function SettingsModal({
   onChangeCustomInstructions,
   onChangeResponseStyle,
   onChangeMemoryEnabled,
+  onChangeMusicEnabled,
+  onChangeMusicVolume,
 }: SettingsModalProps) {
   const [confirmClear, setConfirmClear] = useState(false);
   const [toastText, setToastText] = useState<string | null>(null);
@@ -465,6 +473,47 @@ export function SettingsModal({
                 checked={memoryEnabled}
                 onChange={onChangeMemoryEnabled}
                 ariaLabel={t.memoryTitle}
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 4: MUSIC */}
+        <section className="mt-[22px]">
+          <h2 className="mx-1.5 mb-2 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">
+            {t.sectionMusic}
+          </h2>
+
+          <div className="overflow-hidden rounded-[20px] border border-[var(--line)] bg-[var(--glass)] backdrop-blur-md">
+            {/* Music On / Off */}
+            <div className="flex items-center justify-between gap-3.5 px-4 py-3.5">
+              <div>
+                <div className="text-[0.95rem] font-medium">{t.musicLabel}</div>
+                <div className="mt-0.5 text-[0.78rem] text-[var(--muted)]">{t.musicSubtitle}</div>
+              </div>
+              <AuraSwitch
+                checked={musicEnabled}
+                onChange={onChangeMusicEnabled}
+                ariaLabel={t.musicLabel}
+              />
+            </div>
+
+            {/* Music Volume Slider */}
+            <div className="flex items-center justify-between gap-4 border-t border-[var(--line)] px-4 py-3.5">
+              <div className="flex items-baseline gap-2">
+                <span className="text-[0.95rem] font-medium">{t.musicVolumeLabel}</span>
+                <span className="text-[0.75rem] tabular-nums text-[var(--muted)]">
+                  {Math.round(musicVolume * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round(musicVolume * 100)}
+                aria-label={t.musicVolumeLabel}
+                onChange={(e) => onChangeMusicVolume(Number(e.target.value) / 100)}
+                className="w-full max-w-[200px] cursor-pointer accent-[var(--h1)]"
               />
             </div>
           </div>
