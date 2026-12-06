@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { EmptyState } from "./components/EmptyState";
 import { GalaxySky } from "./components/GalaxySky";
+import { IntroSplash } from "./components/IntroSplash";
 import { MessageItem } from "./components/MessageItem";
 import { SettingsModal } from "./components/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
@@ -131,6 +132,7 @@ export default function App() {
   const [memoryEnabled, setMemoryEnabled] = useState<boolean>(() => loadMemoryEnabled());
   const [musicSettings, setMusicSettings] = useState<MusicSettings>(() => loadMusicSettings());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [showIntro, setShowIntro] = useState(true);
 
   useAmbientMusic(musicSettings.enabled, musicSettings.volume);
 
@@ -794,22 +796,28 @@ export default function App() {
       <div className="aura-ambient-2" aria-hidden="true" />
       <GalaxySky resolvedTheme={resolvedTheme} />
 
-      <Sidebar
-        chats={chats}
-        activeChatId={activeChatId}
-        t={t}
-        isOpenMobile={isMobileSidebarOpen}
-        isCollapsedDesktop={isDesktopSidebarCollapsed}
-        onCloseMobile={() => setIsMobileSidebarOpen(false)}
-        onSelectChat={handleSelectChat}
-        onNewChat={handleNewChat}
-        onDeleteChat={handleDeleteChat}
-        onClearAllChats={handleClearAllChats}
-        onOpenSettings={() => setIsSettingsOpen(true)}
-      />
+      {showIntro && (
+        <IntroSplash appName={t.appName} onContinue={() => setShowIntro(false)} />
+      )}
 
-      {/* Main Aura Workspace */}
-      <div className="relative z-10 flex min-w-0 flex-1 flex-col">
+      {!showIntro && (
+        <>
+          <Sidebar
+            chats={chats}
+            activeChatId={activeChatId}
+            t={t}
+            isOpenMobile={isMobileSidebarOpen}
+            isCollapsedDesktop={isDesktopSidebarCollapsed}
+            onCloseMobile={() => setIsMobileSidebarOpen(false)}
+            onSelectChat={handleSelectChat}
+            onNewChat={handleNewChat}
+            onDeleteChat={handleDeleteChat}
+            onClearAllChats={handleClearAllChats}
+            onOpenSettings={() => setIsSettingsOpen(true)}
+          />
+
+          {/* Main Aura Workspace */}
+          <div className="relative z-10 flex min-w-0 flex-1 flex-col aura-msg-in">
         {/* Centered Aura Orb Header with Circular Glass Tool Buttons */}
         <header className="relative flex shrink-0 flex-col items-center px-4 pt-3 pb-1.5">
           {/* Top-Left Sidebar Toggle */}
@@ -1119,10 +1127,12 @@ export default function App() {
         onChangeMusicEnabled={(enabled) =>
           setMusicSettings((prev) => ({ ...prev, enabled }))
         }
-        onChangeMusicVolume={(volume) =>
-          setMusicSettings((prev) => ({ ...prev, volume }))
-        }
-      />
+            onChangeMusicVolume={(volume) =>
+              setMusicSettings((prev) => ({ ...prev, volume }))
+            }
+          />
+        </>
+      )}
     </div>
   );
 }

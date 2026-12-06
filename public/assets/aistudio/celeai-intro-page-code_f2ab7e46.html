@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CeleAI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;1,9..144,400&family=Manrope:wght@500;700&display=swap">
+<style>
+:root{--bg:#0b0a14;--panel:#14122a;--ink:#ece9ff;--muted:#8b86b3;--line:rgba(255,255,255,.14);--star:255,255,255;--h1:#7c5cff;--h2:#22d3ee;--h3:#ff7ac6;color-scheme:dark;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#f3f0ff;--panel:#fff;--ink:#1b1740;--muted:#7a74a6;--line:rgba(60,40,140,.18);--star:90,70,170;color-scheme:light}}
+:root[data-theme="light"]{--bg:#f3f0ff;--panel:#fff;--ink:#1b1740;--muted:#7a74a6;--line:rgba(60,40,140,.18);--star:90,70,170;color-scheme:light}
+:root[data-theme="dark"]{--bg:#0b0a14;--panel:#14122a;--ink:#ece9ff;--muted:#8b86b3;--line:rgba(255,255,255,.14);--star:255,255,255;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:'Manrope',system-ui,sans-serif;overflow:hidden;position:relative}
+.o1,.o2{position:fixed;width:60vmax;height:60vmax;border-radius:50%;filter:blur(90px);opacity:.28;pointer-events:none}
+.o1{background:var(--h1);top:-30vmax;left:-20vmax}.o2{background:var(--h2);bottom:-35vmax;right:-25vmax}
+#sky{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}
+
+.splash{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;transition:opacity .9s ease,transform .9s ease,filter .9s ease}
+.splash.out{opacity:0;transform:scale(1.08);filter:blur(8px);pointer-events:none}
+
+/* logo = morphing orb + orbit */
+.lw{margin-bottom:34px;transition:transform 1.4s cubic-bezier(.6,0,.2,1),opacity 1.1s ease .2s}
+.logo{position:relative;width:124px;height:124px;animation:birth 2.4s cubic-bezier(.2,.8,.2,1) both}
+.logo i{position:absolute;inset:0;border-radius:46% 54% 52% 48%/50% 44% 56% 50%;background:radial-gradient(circle at 28% 28%,var(--h3),transparent 58%),radial-gradient(circle at 72% 72%,var(--h2),transparent 60%),var(--h1);animation:morph 7s ease-in-out infinite}
+.logo i+i{inset:-14px;filter:blur(28px);opacity:.65}
+.orbit{position:absolute;inset:-24px;border:1px solid var(--line);border-radius:50%;animation:rot 14s linear infinite,fo 1.6s 1.6s both}
+.orbit::after{content:"";position:absolute;top:-4px;left:50%;width:8px;height:8px;border-radius:50%;background:var(--h2);box-shadow:0 0 14px var(--h2)}
+
+.name{font:700 clamp(2.6rem,12vw,3.6rem)/1.1 'Manrope',sans-serif;background:linear-gradient(100deg,var(--h2),var(--h1) 45%,var(--h3) 90%,var(--h2));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:fi 1.4s .5s both,shim 8s linear infinite}
+.sub{color:var(--muted);margin-top:8px;font-size:.95rem;letter-spacing:.04em;animation:fi 1.4s .8s both}
+.txt{display:flex;flex-direction:column;align-items:center;transition:opacity .6s ease}
+.quote{font:italic 400 1.25rem/1.5 'Fraunces',serif;max-width:17em;min-height:4.6em;margin:30px 0 34px;transition:opacity .8s ease}
+.quote.fade{opacity:0}
+.quote{position:relative}
+.quote .base{display:block;opacity:0}
+.quote .glow{display:block;position:absolute;inset:0;opacity:0;pointer-events:none;color:transparent;background:linear-gradient(100deg,transparent 35%,var(--h2) 43%,#fff 50%,var(--h3) 57%,transparent 65%);background-size:300% 100%;background-position:100% 0;-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 8px var(--h1)) drop-shadow(0 0 20px var(--h3))}
+.quote.show .base{animation:qbase 3s ease-out both}
+.quote.show .glow{animation:sweep 2.8s ease-in-out .1s both}
+.splash.warp .lw{transform:scale(22);opacity:0}
+.splash.warp .txt{opacity:0}
+
+.go{border:0;padding:1.5px;border-radius:999px;cursor:pointer;background:linear-gradient(120deg,var(--h1),var(--h2),var(--h3),var(--h1));background-size:300% 100%;animation:fi 1.4s 1.8s both,sh 6s linear infinite}
+.go span{display:flex;align-items:center;gap:10px;background:var(--panel);color:var(--ink);padding:14px 32px;border-radius:999px;font:700 .95rem 'Manrope',sans-serif;letter-spacing:.05em;transition:.3s}
+.go:hover span{gap:16px}
+.go svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+@keyframes birth{from{transform:scale(.04);opacity:0;filter:blur(12px)}55%{opacity:1}to{filter:blur(0)}}
+@keyframes fo{from{opacity:0}}
+@keyframes qbase{0%{opacity:0;transform:translateY(8px)}30%{opacity:.35;transform:none}100%{opacity:1;transform:none}}
+@keyframes sweep{0%{background-position:100% 0;opacity:0}12%{opacity:1}78%{opacity:1}100%{background-position:0% 0;opacity:0}}
+@keyframes fi{from{opacity:0;transform:translateY(14px);filter:blur(6px)}}
+@keyframes morph{50%{border-radius:56% 44% 42% 58%/44% 58% 42% 56%;transform:rotate(180deg) scale(1.06)}100%{transform:rotate(360deg)}}
+@keyframes rot{to{transform:rotate(360deg)}}
+@keyframes shim{to{background-position:200% 0}}
+@keyframes sh{to{background-position:300% 0}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<div class="o1"></div><div class="o2"></div>
+<canvas id="sky"></canvas>
+
+<div class="splash" id="splash">
+  <div class="lw"><div class="logo"><div class="orbit"></div><i></i><i></i></div></div>
+  <div class="txt">
+  <div class="name">CeleAI</div>
+  <div class="sub">Tera apna AI dost</div>
+  <div class="quote" id="q"><span class="base" id="qb"></span><span class="glow" id="qg" aria-hidden="true"></span></div>
+  <button class="go" id="go"><span>Continue <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></button>
+  </div>
+</div>
+
+<script>
+/* ---- where "Continue" should take the user (e.g. 'chat.html'). Empty = demo: the intro just replays. ---- */
+const NEXT_PAGE='';
+
+const $=id=>document.getElementById(id),qEl=$('q'),calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FIRST='Every moment of the Universe is a Masterpiece';
+const pick=a=>a[Math.floor(Math.random()*a.length)],cap=s=>s[0].toUpperCase()+s.slice(1),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ---- infinite quotes: curated lines + a generator that mixes thousands of new ones ---- */
+const CURATED=['Tu akela nahi hai, poora brahmand tere saath hai.','Har pal ek kahani hai, bas dil se padhna seekh le.','You are the universe experiencing itself.','Jo aaj hai, wahi sabse khoobsurat pal hai.','Even the darkest night is full of stars.','Dheere chal, brahmand ko bhi koi jaldi nahi hai.','Small steps still orbit toward something beautiful.','Teri kahani abhi shuru hui hai.','Stay soft. The cosmos is gentle with those who are.','Chhoti si khushi bhi ek poori galaxy hoti hai.','Not every light needs to be loud to be seen.','Aaj ka din bhi ek masterpiece hai.'];
+const P={
+ moment:['moment','breath','heartbeat','sunrise','silence','second','memory'],
+ cosmic:['Universe','galaxy','night sky','cosmos','endless dark','ocean of stars'],
+ art:['masterpiece','miracle','poem','work of art','quiet wonder','small forever'],
+ stuff:['stardust','starlight','ancient fire','old galaxies','cosmic dust'],
+ small:['tiny','quiet','simple','ordinary','fleeting'],
+ thing:['moment','spark','light','star','day','dream'],
+ hold:['a whole galaxy','infinite light','a universe of its own','a story older than time','a reason to glow'],
+ soft:['gentle','calm','soft','patient','kind'],nat:['the moon','the sea','the morning','the night sky','a river'],
+ strong:['fearless','steady','brave','unshaken','bright'],nat2:['the mountains','a star','the sun','the tide','a flame'],
+ dark:['Darkness','Silence','Distance','Night']
+};
+const GEN=[
+ ()=>`Every ${pick(P.moment)} of the ${pick(P.cosmic)} is a ${pick(P.art)}.`,
+ ()=>`You are made of ${pick(P.stuff)}, so walk like you belong to the ${pick(P.cosmic)}.`,
+ ()=>`Even a ${pick(P.small)} ${pick(P.thing)} can carry ${pick(P.hold)}.`,
+ ()=>`Be ${pick(P.soft)} like ${pick(P.nat)}, and ${pick(P.strong)} like ${pick(P.nat2)}.`,
+ ()=>`${pick(P.dark)} is not the end of the light, it is where the stars begin.`,
+ ()=>`Somewhere in the ${pick(P.cosmic)}, a ${pick(P.thing)} is waiting just for you.`,
+ ()=>`Slow down. The ${pick(P.cosmic)} is in no hurry, and neither are you.`,
+ ()=>`One ${pick(P.moment)} at a time, the ${pick(P.cosmic)} becomes a ${pick(P.art)}.`
+];
+/* Optional: plug in your own AI here to get a brand-new quote every time. Return a string, or null to use the generator. */
+async function aiQuote(){return null}
+
+const seen=new Set([FIRST]);let bag=[];
+async function nextQuote(){
+  const ai=await aiQuote().catch(()=>null);if(ai&&!seen.has(ai)){seen.add(ai);return ai}
+  for(let i=0;i<40;i++){
+    let q;if(Math.random()<.35){if(!bag.length)bag=CURATED.filter(c=>!seen.has(c)).sort(()=>Math.random()-.5);q=bag.pop()||pick(GEN)()}else q=pick(GEN)();
+    if(!seen.has(q)){seen.add(q);return q}
+  }
+  seen.clear();return pick(GEN)();
+}
+
+/* ---- typewriter loop ---- */
+let gen=0;
+async function typeIt(text,g){
+  qEl.classList.remove('fade','show');void qEl.offsetWidth;$('qb').textContent=$('qg').textContent=text;
+  qEl.classList.add('show');
+  await sleep(2900);
+}
+async function loop(){
+  const g=++gen;await sleep(2200);let q=FIRST;
+  while(g===gen){await typeIt(q,g);await sleep(3000);if(g!==gen)break;qEl.classList.add('fade');await sleep(900);q=await nextQuote()}
+}
+loop();
+
+/* ---- Continue: the orb zooms over the screen, then moves on ---- */
+$('go').onclick=()=>{
+  gen++;const s=$('splash');s.classList.add('warp');
+  setTimeout(()=>s.classList.add('out'),1000);
+  setTimeout(()=>{if(NEXT_PAGE){location.href=NEXT_PAGE}else{s.classList.remove('warp','out');loop()}},2200);
+};
+
+/* ---- galaxy background ---- */
+const cv=document.getElementById('sky'),cx=cv.getContext('2d');
+let W,H,stars=[],gal=[],rgb='255,255,255',light=false,still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function readTheme(){rgb=getComputedStyle(document.documentElement).getPropertyValue('--star').trim()||'255,255,255';light=rgb!=='255,255,255'}
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);
+  stars=Array.from({length:Math.round(W*H/7000)},()=>{const z=Math.random();return{x:Math.random()*W,y:Math.random()*H,z,r:.3+z*1,p:Math.random()*6.28,s:.4+Math.random()*.8}});
+  gal=[];for(let i=0;i<1300;i++){const core=i%5===0,r=core?Math.pow(Math.random(),2.2)*.22:Math.pow(Math.random(),.75),arm=i%3;
+    gal.push({r,th:arm*2.094+r*5.4+(Math.random()-.5)*(.7-r*.35),s:.5+Math.random()*1.2,h:r<.14?42:218+r*115,o:Math.random()})}
+}
+function frame(t){
+  cx.clearRect(0,0,W,H);
+  cx.globalCompositeOperation=light?'source-over':'lighter';
+  for(const s of stars){
+    s.y-=.01+s.z*.025;if(s.y<-2){s.y=H+2;s.x=Math.random()*W}
+    const a=(.2+.7*s.z)*(.65+.35*Math.sin(t/1500*s.s+s.p));
+    cx.fillStyle='rgba('+rgb+','+a.toFixed(3)+')';cx.fillRect(s.x,s.y,s.r*1.6,s.r*1.6);
+  }
+  const R=Math.min(W,H)*.62,gx=W*.66,gy=H*.34,rot=t*.000017,tilt=-.38,ct=Math.cos(tilt),st=Math.sin(tilt);
+  cx.save();cx.translate(gx,gy);cx.rotate(tilt);cx.scale(1,.42);
+  const g=cx.createRadialGradient(0,0,0,0,0,R);
+  g.addColorStop(0,light?'rgba('+rgb+',.16)':'rgba(255,214,170,.30)');g.addColorStop(.18,light?'rgba('+rgb+',.08)':'rgba(150,110,255,.14)');g.addColorStop(1,'rgba(0,0,0,0)');
+  cx.fillStyle=g;cx.fillRect(-R,-R,R*2,R*2);cx.restore();
+  for(const p of gal){
+    const a=p.th+rot,x=Math.cos(a)*p.r*R,y=Math.sin(a)*p.r*R*.42,X=gx+x*ct-y*st,Y=gy+x*st+y*ct;
+    const al=(.16+.5*(1-p.r))*(.55+.45*p.o);
+    cx.fillStyle=light?'rgba('+rgb+','+(al*.7).toFixed(3)+')':'hsla('+p.h.toFixed(0)+',85%,'+(p.r<.14?82:68)+'%,'+al.toFixed(3)+')';
+    cx.fillRect(X,Y,p.s*(1.3-p.r*.5),p.s*(1.3-p.r*.5));
+  }
+  cx.globalCompositeOperation='source-over';
+  if(!still)requestAnimationFrame(frame);
+}
+addEventListener('resize',()=>{resize();if(still)frame(0)});
+matchMedia('(prefers-color-scheme: light)').addEventListener('change',()=>{readTheme();if(still)frame(0)});
+readTheme();resize();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
